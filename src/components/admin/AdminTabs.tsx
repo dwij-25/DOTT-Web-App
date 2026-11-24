@@ -4,6 +4,7 @@ import React, { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
 import AiModelStudio from "./AiModelStudio";
+import A4StickerSheetModal from "./A4StickerSheetModal";
 
 export default function AdminTabs({ stats, orders, stickers, users, settings = {} }: any) {
   const router = useRouter();
@@ -96,6 +97,7 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
   });
 
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isA4ModalOpen, setIsA4ModalOpen] = useState(false);
   const [editingSticker, setEditingSticker] = useState<any>(null);
   const [newTag, setNewTag] = useState("");
   const [isAutoTagging, setIsAutoTagging] = useState(false);
@@ -334,6 +336,18 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
                 <div className="text-xs text-white/50 tracking-widest mb-2">STICKERS IN DB</div>
                 <div className="text-3xl font-bold">{stats.totalStickers}</div>
               </div>
+              <div className="md:col-span-3 bg-[#111] border border-white/10 p-6 flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h3 className="text-sm font-bold tracking-wider text-white">PRINT STUDIO TOOLS</h3>
+                  <p className="text-xs text-white/50">Generate printable A4 sticker sheets with 10 random stickers and die-cut guidelines</p>
+                </div>
+                <button
+                  onClick={() => setIsA4ModalOpen(true)}
+                  className="bg-[#b4ff39] hover:bg-[#a2f025] text-black font-bold text-xs px-5 py-2.5 rounded transition-all flex items-center gap-2 cursor-pointer shadow-[0_0_15px_rgba(180,255,57,0.2)]"
+                >
+                  <span>🖨️ GENERATE A4 STICKER SHEET (10 STICKERS)</span>
+                </button>
+              </div>
             </motion.div>
           )}
 
@@ -378,6 +392,12 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
               <div className="flex flex-wrap justify-between items-center gap-4 mb-6">
                 <h2 className="text-lg font-bold tracking-widest">250 STANDARD SLOTS</h2>
                 <div className="flex items-center gap-3">
+                  <button 
+                    onClick={() => setIsA4ModalOpen(true)}
+                    className="border border-white/30 text-white hover:border-[#b4ff39] hover:text-[#b4ff39] text-xs font-bold px-4 py-2 transition-colors cursor-pointer flex items-center gap-1.5"
+                  >
+                    <span>🖨️ A4 STICKER SHEET (10 STICKERS)</span>
+                  </button>
                   <button 
                     onClick={() => setActiveTab("AI MODEL")}
                     className="border border-[#b4ff39] text-[#b4ff39] hover:bg-[#b4ff39] hover:text-black text-xs font-bold px-4 py-2 transition-colors cursor-pointer"
@@ -1212,6 +1232,13 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* A4 Sticker Sheet Generator Modal */}
+      <A4StickerSheetModal
+        isOpen={isA4ModalOpen}
+        onClose={() => setIsA4ModalOpen(false)}
+        stickers={stickers}
+      />
 
       {/* Toast Notification */}
       <AnimatePresence>

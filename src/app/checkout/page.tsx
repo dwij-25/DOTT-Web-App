@@ -1,7 +1,6 @@
 "use client";
 
 import { useCartStore } from "@/lib/store";
-import { calculateFreeStickersOffer } from "@/lib/offers";
 import { useState, useEffect } from "react";
 import Script from "next/script";
 import { useSession } from "next-auth/react";
@@ -52,24 +51,16 @@ export default function CheckoutPage() {
   }
 
   const tier = session?.user?.tier || "PIXEL";
-  const tierDiscountPercent = tier === "MARK" ? 0.15 : tier === "GRID" ? 0.10 : tier === "PIXEL" ? 0.05 : 0;
+  const tierDiscountPercent = tier === "MARK" ? 0.15 : tier === "GRID" ? 0.10 : 0;
 
   const rawSubtotal = items.reduce((acc, item) => acc + (item.sticker.price * item.quantity), 0);
   
-  // Calculate "Cart > Rs 250 = Next 5 Stickers Free" Offer
-  const offerItems = items.map(i => ({
-    id: i.sticker.id,
-    name: i.sticker.name,
-    price: i.sticker.price,
-    quantity: i.quantity,
-  }));
-  const freeOffer = calculateFreeStickersOffer(offerItems);
+  // Delivery pricing: Ahmedabad = Rs 40 (4000 paise), Outside Ahmedabad = Rs 80 (8000 paise)
+  const isAhmedabad = cityName?.trim().toLowerCase() === "ahmedabad";
+  const standardDelivery = isAhmedabad ? 4000 : 8000;
 
-  // Subtotal after subtracting the free stickers discount
-  const subtotalAfterFreeOffer = Math.max(0, rawSubtotal - freeOffer.freeDiscount);
-
-  let baseDiscount = Math.round(subtotalAfterFreeOffer * tierDiscountPercent);
-  let finalSubtotal = subtotalAfterFreeOffer - baseDiscount;
+  let baseDiscount = Math.round(rawSubtotal * tierDiscountPercent);
+  let finalSubtotal = rawSubtotal - baseDiscount;
   let delivery = 0;
   let total = 0;
 
@@ -88,18 +79,18 @@ export default function CheckoutPage() {
   } else if (appliedPromo?.type === "FIXED_PRICE_1RS") {
     baseDiscount = rawSubtotal - (totalStickers * 100);
     finalSubtotal = totalStickers * 100;
-    delivery = 7900;
+    delivery = standardDelivery;
     total = finalSubtotal + delivery;
   } else {
     if (appliedPromo?.type === "FLAT") {
       baseDiscount += appliedPromo.value * 100;
     } else if (appliedPromo?.type === "PERCENT") {
-      baseDiscount += Math.floor(subtotalAfterFreeOffer * (appliedPromo.value / 100));
+      baseDiscount += Math.floor(rawSubtotal * (appliedPromo.value / 100));
     }
     
-    finalSubtotal = Math.max(0, subtotalAfterFreeOffer - baseDiscount);
+    finalSubtotal = Math.max(0, rawSubtotal - baseDiscount);
     // Free delivery if raw subtotal >= 350 Rs (35000 paise) before discounts
-    delivery = appliedPromo?.type === "FREE_DELIVERY" ? 0 : (rawSubtotal < 35000 && rawSubtotal > 0 ? 7900 : 0);
+    delivery = appliedPromo?.type === "FREE_DELIVERY" ? 0 : (rawSubtotal < 35000 && rawSubtotal > 0 ? standardDelivery : 0);
     total = finalSubtotal + delivery;
   }
 
@@ -416,28 +407,10 @@ export default function CheckoutPage() {
 
             {/* Calculations */}
             <div className="border border-[#1A1A1A] bg-black/50 p-6">
-              {freeOffer.qualifies && freeOffer.freeStickersRemaining > 0 && (
-                <div className="mb-4 p-3 bg-[#b4ff39]/10 border border-[#b4ff39]/30 rounded text-[11px] text-[#b4ff39] flex items-center justify-between">
-                  <span>
-                    🎁 You unlocked <strong>5 FREE stickers</strong>! ({freeOffer.freeStickersClaimed}/5 claimed)
-                  </span>
-                  <Link href="/#drop" className="underline font-bold hover:text-white ml-2 shrink-0">
-                    + Add {freeOffer.freeStickersRemaining} more free
-                  </Link>
-                </div>
-              )}
-
               <div className="flex justify-between text-xs mb-3 text-white/70">
                 <span>SUBTOTAL</span>
-                <span className={(baseDiscount > 0 || freeOffer.freeDiscount > 0) ? "line-through opacity-50 mr-2" : ""}>₹{rawSubtotal / 100}</span>
+                <span className={baseDiscount > 0 ? "line-through opacity-50 mr-2" : ""}>₹{rawSubtotal / 100}</span>
               </div>
-              
-              {freeOffer.freeDiscount > 0 && (
-                <div className="flex justify-between text-xs mb-3 text-[#b4ff39] font-mono font-bold">
-                  <span>5 FREE STICKERS (CART &gt; ₹250)</span>
-                  <span>-₹{freeOffer.freeDiscount / 100}</span>
-                </div>
-              )}
 
               {baseDiscount > 0 && (
                 <div className="flex justify-between text-xs mb-3 text-green-400">
@@ -447,7 +420,7 @@ export default function CheckoutPage() {
               )}
 
               <div className="flex justify-between text-xs mb-4 text-white/70">
-                <span>DELIVERY</span>
+                <span>DELIVERY {cityName ? (isAhmedabad ? "(AHMEDABAD)" : "(OUTSIDE AHMEDABAD)") : ""}</span>
                 <span>{delivery === 0 ? "FREE" : `₹${delivery / 100}`}</span>
               </div>
 

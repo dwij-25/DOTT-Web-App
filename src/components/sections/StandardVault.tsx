@@ -627,7 +627,7 @@ function Y2KSliderButton({
           />
           {/* ADDED text - 100% dead centered across the pill track */}
           <div 
-            className="absolute inset-0 flex items-center justify-center font-sans font-extrabold text-xs md:text-sm text-black tracking-[0.2em] uppercase"
+            className="absolute inset-0 flex items-center justify-center font-display font-extrabold text-xs md:text-sm text-black tracking-[0.2em] uppercase"
             style={{ opacity: isSliding || justAdded ? 1 : 0, transition: "opacity 0.15s" }}
           >
             ADDED
@@ -639,7 +639,7 @@ function Y2KSliderButton({
           className="absolute inset-y-0 left-[38px] md:left-[44px] right-[8px] md:right-[12px] flex items-center justify-center pointer-events-none z-10"
           style={{ opacity: isSliding || justAdded ? 0 : 1, transition: "opacity 0.2s" }}
         >
-          <div className="font-sans font-bold text-[9px] md:text-[10.5px] tracking-[0.14em] uppercase text-white/95 whitespace-nowrap">
+          <div className="font-display font-bold text-[9px] md:text-[10.5px] tracking-[0.14em] uppercase text-white/95 whitespace-nowrap">
             <span className="md:hidden">SWIPE TO ADD</span>
             <span className="hidden md:inline">CLICK TO ADD</span>
           </div>

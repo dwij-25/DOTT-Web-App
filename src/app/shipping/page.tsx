@@ -19,8 +19,12 @@ export default function ShippingPage() {
             <h2 className="font-bold text-white mb-4 tracking-wider text-lg border-t border-white/10 pt-8">DELIVERY CHARGES</h2>
             <ul className="space-y-2 opacity-80 mb-6">
               <li className="flex justify-between max-w-sm border-b border-white/10 pb-2">
-                <span>Orders below ₹350:</span>
-                <span className="font-bold text-white">₹89 flat delivery</span>
+                <span>Orders below ₹350 (Ahmedabad):</span>
+                <span className="font-bold text-white">₹40 delivery</span>
+              </li>
+              <li className="flex justify-between max-w-sm border-b border-white/10 pb-2">
+                <span>Orders below ₹350 (Outside Ahmedabad):</span>
+                <span className="font-bold text-white">₹80 delivery</span>
               </li>
               <li className="flex justify-between max-w-sm border-b border-white/10 pb-2">
                 <span>Orders ₹350 and above:</span>
