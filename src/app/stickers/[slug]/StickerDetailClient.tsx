@@ -182,7 +182,7 @@ export default function StickerDetailClient({
                     }`}>
                       {opt.badge}
                     </span>
-                    <div className={`font-display font-black text-[9.5px] sm:text-[13px] tracking-tight whitespace-nowrap truncate ${isSelected ? "text-[#b4ff39]" : "text-white"}`}>
+                    <div className={`font-mono font-extrabold text-[11px] sm:text-sm tracking-tight whitespace-nowrap ${isSelected ? "text-[#b4ff39]" : "text-white"}`}>
                       {opt.shortLabel}
                     </div>
                     <div className="text-[8.5px] sm:text-[10px] font-mono text-white/50 truncate mt-0.5">{opt.label}</div>
