@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCartStore } from "@/lib/store";
+import { useCartStore, useUIStore } from "@/lib/store";
 import { useSession, signIn, signOut } from "next-auth/react";
 import { motion, useScroll, useTransform } from "framer-motion";
 import { usePathname } from "next/navigation";
@@ -40,17 +40,17 @@ export default function Navbar() {
           <div className="flex items-center gap-4">
             <button 
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="md:hidden text-white p-2"
+              className="lg:hidden text-white p-2"
             >
               {isMobileMenuOpen ? "✕" : "☰"}
             </button>
-            <Link href="/" className="flex items-center" onClick={handleNavClick}>
+            <Link href="/" className="flex items-center shrink-0" onClick={handleNavClick}>
               <img src="/dott-logo.png" alt="DOTT." className="h-5 md:h-8 w-auto object-contain" />
             </Link>
           </div>
 
           <div className="flex items-center gap-2 md:gap-3">
-            <div className="hidden md:flex items-center gap-3">
+            <div className="hidden lg:flex items-center gap-3">
               {pathname === '/dottxkickoff' ? (
                 <Link href="/" className="uiverse-btn mr-2">
                   <span>HOME</span>
@@ -111,11 +111,40 @@ export default function Navbar() {
             </button>
           </div>
         </div>
+
+        {/* Continuous DevFest Special Promo Marquee Strip (Part of Header) */}
+        <div
+          onClick={() => {
+            if (typeof navigator !== "undefined" && navigator.clipboard) {
+              navigator.clipboard.writeText("DEVFESTAHM").catch(() => {});
+            }
+            useUIStore.getState().setToastMessage("COPIED DEVFESTAHM · 70% OFF!");
+            setTimeout(() => useUIStore.getState().setToastMessage(null), 2500);
+          }}
+          title="Click to copy DEVFESTAHM"
+          className="w-full overflow-hidden border-t border-b border-dott-border bg-black py-2.5 cursor-pointer select-none"
+        >
+          <motion.div
+            className="flex whitespace-nowrap text-[8px] md:text-[10px] tracking-[0.16em] text-white/90 uppercase will-change-transform items-center"
+            style={{ fontFamily: "var(--font-start2p)" }}
+            animate={{ x: ["0%", "-50%"] }}
+            transition={{ repeat: Infinity, duration: 34, ease: "linear" }}
+          >
+            {[...Array(6)].map((_, i) => (
+              <span key={i} className="pr-8 flex items-center gap-6">
+                <span>
+                  DEVFEST SPECIAL · USE <span className="text-white border-b border-white/70 pb-0.5">DEVFESTAHM</span> TO AVAIL 70% OFF THE WHOLE CART FOR THE NEXT 2 DAYS · OFFER VALID TILL 7TH DECEMBER, 23:59 PM
+                </span>
+                <span className="text-dott-dim">///</span>
+              </span>
+            ))}
+          </motion.div>
+        </div>
       </motion.header>
 
-      {/* Mobile Menu Dropdown */}
+      {/* Mobile / Tablet Menu Dropdown */}
       {isMobileMenuOpen && (
-        <div className="fixed inset-0 top-[64px] bg-[#0A0A0A]/95 backdrop-blur-xl z-[80] md:hidden flex flex-col p-6 font-body border-t border-white/10">
+        <div className="fixed inset-0 top-[94px] md:top-[110px] bg-[#0A0A0A]/95 backdrop-blur-xl z-[80] lg:hidden flex flex-col p-6 font-body border-t border-white/10">
           <div className="flex flex-col gap-4">
             {pathname !== '/' && (
               <Link href="/" onClick={handleNavClick} className="uiverse-btn w-full justify-center">

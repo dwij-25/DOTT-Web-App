@@ -1,26 +1,51 @@
-"use client";
+import { prisma } from "@/lib/prisma";
+import KickoffClientView from "@/components/sections/KickoffClientView";
 
-import dynamic from "next/dynamic";
-import KickoffOverlays from "@/components/sections/KickoffOverlays";
+export const revalidate = 60;
 
-// Dynamically import the 3D experience to avoid SSR issues with Three.js
-const KickoffExperience = dynamic(
-  () => import("@/components/sections/KickoffExperience"),
-  { ssr: false, loading: () => <div className="min-h-screen bg-[#050505] flex items-center justify-center"><div className="w-16 h-16 border-4 border-[#E83C3C] border-t-transparent rounded-full animate-spin" /></div> }
-);
+const FOOTBALL_KEYWORDS = [
+  "football",
+  "soccer",
+  "messi",
+  "ronaldo",
+  "neymar",
+  "barca",
+  "barcelona",
+  "madrid",
+  "liverpool",
+  "arsenal",
+  "manchester",
+  "chelsea",
+  "mbappe",
+  "haaland",
+  "yamal",
+  "bellingham",
+  "bluelock",
+  "blue lock",
+  "fifa",
+  "ucl",
+  "bayern",
+  "psg",
+  "juventus",
+  "milan",
+];
 
-export default function KickoffPage() {
-  return (
-    <main className="relative w-full bg-[#050505]">
-      {/* Fixed 3D Canvas in background */}
-      <div className="fixed inset-0 z-0 pointer-events-none">
-        <KickoffExperience />
-      </div>
-      
-      {/* Scrollable HTML Overlays */}
-      <div className="relative z-10 w-full overflow-hidden">
-        <KickoffOverlays />
-      </div>
-    </main>
-  );
+export default async function KickoffPage() {
+  const allStickers = await prisma.sticker.findMany({
+    where: { is_active: true },
+    orderBy: { slot_number: "asc" },
+  });
+
+  const seenNames = new Set<string>();
+  const footballStickers = allStickers.filter((s) => {
+    const searchable = `${s.name} ${s.slug} ${(s.tags || []).join(" ")}`.toLowerCase();
+    const isFootball = FOOTBALL_KEYWORDS.some((kw) => searchable.includes(kw));
+    if (!isFootball) return false;
+    const key = s.name.trim().toUpperCase();
+    if (seenNames.has(key)) return false;
+    seenNames.add(key);
+    return true;
+  });
+
+  return <KickoffClientView stickers={footballStickers} />;
 }

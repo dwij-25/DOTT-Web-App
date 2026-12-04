@@ -1,6 +1,7 @@
 "use client";
 
 import { useCartStore } from "@/lib/store";
+import { getUnitPriceForSize, normalizeStickerSize, DEFAULT_STICKER_SIZE, formatRupees } from "@/lib/sticker-sizes";
 import { useState, useEffect } from "react";
 import Script from "next/script";
 import { useSession } from "next-auth/react";
@@ -53,7 +54,10 @@ export default function CheckoutPage() {
   const tier = session?.user?.tier || "PIXEL";
   const tierDiscountPercent = tier === "MARK" ? 0.15 : tier === "GRID" ? 0.10 : 0;
 
-  const rawSubtotal = items.reduce((acc, item) => acc + (item.sticker.price * item.quantity), 0);
+  const rawSubtotal = items.reduce(
+    (acc, item) => acc + getUnitPriceForSize(item.sticker.price, item.customSize) * item.quantity,
+    0
+  );
   
   // Delivery pricing: Ahmedabad = Rs 40 (4000 paise), Outside Ahmedabad = Rs 80 (8000 paise)
   const isAhmedabad = cityName?.trim().toLowerCase() === "ahmedabad";
@@ -64,7 +68,18 @@ export default function CheckoutPage() {
   let delivery = 0;
   let total = 0;
 
-  let totalStickers = items.reduce((acc, item) => acc + item.quantity, 0);
+  let standard5cmQty = items.reduce(
+    (acc, item) => acc + (normalizeStickerSize(item.customSize) === DEFAULT_STICKER_SIZE ? item.quantity : 0),
+    0
+  );
+  let standard5cmSubtotal = items.reduce(
+    (acc, item) =>
+      acc +
+      (normalizeStickerSize(item.customSize) === DEFAULT_STICKER_SIZE
+        ? getUnitPriceForSize(item.sticker.price, item.customSize) * item.quantity
+        : 0),
+    0
+  );
 
   if (appliedPromo?.type === "TOTAL_BILL_1RS") {
     baseDiscount = rawSubtotal;
@@ -77,8 +92,8 @@ export default function CheckoutPage() {
     delivery = 0;
     total = 0;
   } else if (appliedPromo?.type === "FIXED_PRICE_1RS") {
-    baseDiscount = rawSubtotal - (totalStickers * 100);
-    finalSubtotal = totalStickers * 100;
+    baseDiscount = Math.max(0, standard5cmSubtotal - (standard5cmQty * 100));
+    finalSubtotal = rawSubtotal - baseDiscount;
     delivery = standardDelivery;
     total = finalSubtotal + delivery;
   } else {
@@ -156,7 +171,7 @@ export default function CheckoutPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          items: items.map(i => ({ id: i.sticker.id, quantity: i.quantity })),
+          items: items.map(i => ({ id: i.sticker.id, quantity: i.quantity, customSize: normalizeStickerSize(i.customSize) })),
           deliveryAddress,
           promoCode: appliedPromo?.code || undefined
         })
@@ -252,13 +267,15 @@ export default function CheckoutPage() {
                   <div className="flex-1 flex flex-col justify-between">
                     <div>
                       <div className="text-sm font-bold">
-                        {item.sticker.name} {item.customSize ? `(${item.customSize})` : ''}
+                        {item.sticker.name}
                       </div>
-                      <div className="text-[10px] text-white/50 tracking-widest uppercase">{item.sticker.collection}</div>
+                      <div className="text-[10px] text-[#b4ff39] tracking-widest uppercase font-mono mt-0.5">
+                        {normalizeStickerSize(item.customSize)} · {item.sticker.collection}
+                      </div>
                     </div>
                     <div className="flex justify-between items-end">
                       <div className="text-xs text-white/50">QTY: {item.quantity}</div>
-                      <div className="text-sm">₹{item.sticker.price / 100}</div>
+                      <div className="text-sm">₹{formatRupees(getUnitPriceForSize(item.sticker.price, item.customSize))}</div>
                     </div>
                   </div>
                 </div>
@@ -409,24 +426,24 @@ export default function CheckoutPage() {
             <div className="border border-[#1A1A1A] bg-black/50 p-6">
               <div className="flex justify-between text-xs mb-3 text-white/70">
                 <span>SUBTOTAL</span>
-                <span className={baseDiscount > 0 ? "line-through opacity-50 mr-2" : ""}>₹{rawSubtotal / 100}</span>
+                <span className={baseDiscount > 0 ? "line-through opacity-50 mr-2" : ""}>₹{formatRupees(rawSubtotal)}</span>
               </div>
 
               {baseDiscount > 0 && (
                 <div className="flex justify-between text-xs mb-3 text-green-400">
                   <span>DISCOUNT {appliedPromo ? `(${appliedPromo.code})` : `(TIER ${tier})`}</span>
-                  <span>-₹{baseDiscount / 100}</span>
+                  <span>-₹{formatRupees(baseDiscount)}</span>
                 </div>
               )}
 
               <div className="flex justify-between text-xs mb-4 text-white/70">
                 <span>DELIVERY {cityName ? (isAhmedabad ? "(AHMEDABAD)" : "(OUTSIDE AHMEDABAD)") : ""}</span>
-                <span>{delivery === 0 ? "FREE" : `₹${delivery / 100}`}</span>
+                <span>{delivery === 0 ? "FREE" : `₹${formatRupees(delivery)}`}</span>
               </div>
 
               <div className="flex justify-between text-lg font-bold pt-4 border-t border-[#1A1A1A] mb-8 font-display">
                 <span>TOTAL</span>
-                <span>₹{total / 100}</span>
+                <span>₹{formatRupees(total)}</span>
               </div>
 
               <button 

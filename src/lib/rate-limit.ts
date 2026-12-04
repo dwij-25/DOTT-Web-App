@@ -7,29 +7,32 @@ export async function checkRateLimit(
   windowMinutes: number
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const cleanIp = (ip || "127.0.0.1").split(",")[0].trim();
     const now = new Date();
-
-    // Clean up expired records first
-    await prisma.rateLimit.deleteMany({
-      where: {
-        ip,
-        endpoint,
-        expiresAt: { lt: now },
-      },
-    });
+    const nextExpiry = new Date(now.getTime() + windowMinutes * 60000);
 
     const record = await prisma.rateLimit.findUnique({
-      where: { ip_endpoint: { ip, endpoint } },
+      where: { ip_endpoint: { ip: cleanIp, endpoint } },
     });
 
     if (!record) {
-      await prisma.rateLimit.create({
-        data: {
-          ip,
+      await prisma.rateLimit.upsert({
+        where: { ip_endpoint: { ip: cleanIp, endpoint } },
+        update: { count: { increment: 1 } },
+        create: {
+          ip: cleanIp,
           endpoint,
           count: 1,
-          expiresAt: new Date(now.getTime() + windowMinutes * 60000),
+          expiresAt: nextExpiry,
         },
+      });
+      return { success: true };
+    }
+
+    if (record.expiresAt < now) {
+      await prisma.rateLimit.update({
+        where: { id: record.id },
+        data: { count: 1, expiresAt: nextExpiry },
       });
       return { success: true };
     }
@@ -40,7 +43,7 @@ export async function checkRateLimit(
 
     await prisma.rateLimit.update({
       where: { id: record.id },
-      data: { count: record.count + 1 },
+      data: { count: { increment: 1 } },
     });
 
     return { success: true };

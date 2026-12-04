@@ -4,6 +4,7 @@ import { useState, useMemo, useRef, useEffect } from "react";
 import { Sticker } from "@prisma/client";
 import { motion, useMotionValue, useTransform, animate } from "framer-motion";
 import { useCartStore, useUIStore } from "@/lib/store";
+import { DEFAULT_STICKER_SIZE, normalizeStickerSize } from "@/lib/sticker-sizes";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
@@ -112,10 +113,10 @@ export default function StandardVault({ initialStickers, limit }: { initialStick
   const displayedSlots = limit ? filteredSlots.slice(0, limit) : filteredSlots.slice(0, visibleCount);
 
   return (
-    <section className="relative w-full min-h-screen bg-[#0A0A0A] p-8 md:p-16 lg:p-24 overflow-hidden z-10 font-body">
+    <section className="relative w-full min-h-screen bg-[#0A0A0A] px-3 py-8 sm:p-8 md:p-16 lg:p-24 overflow-hidden z-10 font-body">
       <div className="max-w-7xl mx-auto">
         {/* Futuristic Marquee Header */}
-        <div className="relative overflow-hidden mb-12 border-y border-white/20 py-6 -mx-8 md:-mx-16 lg:-mx-24 bg-white/5">
+        <div className="relative overflow-hidden mb-10 md:mb-12 border-y border-white/20 py-5 md:py-6 -mx-3 sm:-mx-8 md:-mx-16 lg:-mx-24 bg-white/5">
           <div className="absolute inset-0 bg-[radial-gradient(#fff_1px,transparent_1px)] bg-[size:16px_16px] opacity-10 pointer-events-none" />
           <motion.div
             animate={{ x: ["0%", "-50%"] }}
@@ -357,7 +358,7 @@ export default function StandardVault({ initialStickers, limit }: { initialStick
 
         {/* Dynamic Grid Layouts */}
         {activeTab === "STICKERS" && (
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4 md:gap-6">
+          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4 md:gap-6">
             {displayedSlots.map((slot: any) => (
               <VaultCard key={`slot-${slot.slot_number}`} slot={slot} />
             ))}
@@ -365,7 +366,7 @@ export default function StandardVault({ initialStickers, limit }: { initialStick
         )}
 
         {activeTab === "STAMPS" && (
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4 md:gap-6">
+          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4 md:gap-6">
             {displayedSlots.length === 0 ? (
               <div className="col-span-full py-20 text-center font-pixel text-white/50">NO STAMPS ACQUIRED</div>
             ) : (
@@ -462,7 +463,9 @@ function Y2KSliderButton({
   const addItem = useCartStore(state => state.addItem);
   const updateQuantity = useCartStore(state => state.updateQuantity);
 
-  const cartItem = items.find(i => i.sticker.id === slot.id);
+  const cartItem = items.find(
+    (i) => i.sticker.id === slot.id && normalizeStickerSize(i.customSize) === DEFAULT_STICKER_SIZE
+  );
   const qty = cartItem ? cartItem.quantity : 0;
 
   const [dragWidth, setDragWidth] = useState(0);
@@ -535,9 +538,9 @@ function Y2KSliderButton({
   // If already in pack (and not celebrating justAdded), show - / + controls
   if (qty > 0 && !justAdded) {
     return (
-      <div className="w-full px-2 pb-2 pt-0.5 select-none" onClick={e => e.stopPropagation()}>
+      <div className="w-full select-none" onClick={e => e.stopPropagation()}>
         <div 
-          className="relative w-full h-[36px] md:h-[38px] rounded-full bg-[#111113] border-2 flex items-center justify-between px-1 shadow-[inset_0_1px_2px_rgba(255,255,255,0.1),0_2px_8px_rgba(0,0,0,0.5)] transition-all"
+          className="relative w-full h-[34px] md:h-[38px] rounded-full bg-[#111113] border-2 flex items-center justify-between px-1 shadow-[inset_0_1px_2px_rgba(255,255,255,0.1),0_2px_8px_rgba(0,0,0,0.5)] transition-all"
           style={{ borderColor: themeColor }}
         >
           {/* Subtle LED dot-matrix background inside quantity bar */}
@@ -552,31 +555,31 @@ function Y2KSliderButton({
           {/* Minus Button */}
           <button
             onClick={handleMinus}
-            className="relative z-10 w-7 h-7 md:w-[30px] md:h-[30px] rounded-full bg-white/10 hover:bg-[#FF4E50] active:scale-90 text-white flex items-center justify-center text-sm md:text-base font-bold transition-all cursor-pointer shadow-[0_1px_3px_rgba(0,0,0,0.5)] shrink-0"
+            className="relative z-10 w-[26px] h-[26px] md:w-[30px] md:h-[30px] rounded-full bg-white/10 hover:bg-[#FF4E50] active:scale-90 text-white flex items-center justify-center text-sm md:text-base font-bold transition-all cursor-pointer shadow-[0_1px_3px_rgba(0,0,0,0.5)] shrink-0"
             title="Decrease quantity"
           >
             −
           </button>
 
-          {/* Middle: Qty in Pack & Price - Cleanly centered, zero overlap */}
-          <div className="relative z-10 flex-1 flex flex-col items-center justify-center select-none overflow-hidden py-0.5">
+          {/* Middle: Qty in Pack & Price - Cleanly centered, crisp contrast */}
+          <div className="relative z-10 flex-1 flex flex-col items-center justify-center select-none overflow-hidden px-1">
             <div className="flex items-center gap-1 leading-none">
-              <span className="font-mono font-bold text-xs md:text-sm text-white">
+              <span className="font-mono font-bold text-[11px] md:text-sm text-white leading-none">
                 {qty}
               </span>
-              <span className="text-[7.5px] md:text-[8px] font-mono font-semibold text-white/60 tracking-wider uppercase">
+              <span className="text-[7px] md:text-[8px] font-mono font-bold text-white/80 tracking-wider uppercase leading-none">
                 IN PACK
               </span>
             </div>
-            <span className="text-[8px] md:text-[9px] font-mono font-bold tracking-tight leading-none mt-1" style={{ color: themeColor }}>
-              ₹{(qty * ((slot.price || 1900) / 100))}
+            <span className="text-[9px] md:text-[10px] font-mono font-extrabold tracking-tight leading-none mt-0.5" style={{ color: themeColor }}>
+              ₹{(qty * ((slot.price || 3300) / 100))}
             </span>
           </div>
 
           {/* Plus Button */}
           <button
             onClick={handlePlus}
-            className="relative z-10 w-7 h-7 md:w-[30px] md:h-[30px] rounded-full text-black flex items-center justify-center text-sm md:text-base font-bold transition-all cursor-pointer shadow-[0_0_8px_rgba(0,0,0,0.4)] hover:brightness-110 active:scale-90 shrink-0"
+            className="relative z-10 w-[26px] h-[26px] md:w-[30px] md:h-[30px] rounded-full text-black flex items-center justify-center text-sm md:text-base font-bold transition-all cursor-pointer shadow-[0_0_8px_rgba(0,0,0,0.4)] hover:brightness-110 active:scale-90 shrink-0"
             style={{ backgroundColor: themeColor }}
             title="Increase quantity"
           >
@@ -589,17 +592,17 @@ function Y2KSliderButton({
 
   // SWIPE TO ADD (Mobile) / CLICK TO ADD (Desktop) Slidebar
   return (
-    <div className="w-full px-2 pb-2 pt-0.5 select-none" onClick={e => e.stopPropagation()}>
+    <div className="w-full select-none" onClick={e => e.stopPropagation()}>
       <div 
         ref={containerRef}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
-        className="relative w-full h-[36px] md:h-[38px] rounded-full bg-[#121214] border border-white/20 overflow-hidden shadow-[inset_0_2px_4px_rgba(0,0,0,0.8),0_2px_6px_rgba(0,0,0,0.3)] group cursor-pointer"
+        className="relative w-full h-[34px] md:h-[38px] rounded-full bg-[#121214] border border-white/20 overflow-hidden shadow-[inset_0_2px_4px_rgba(0,0,0,0.8),0_2px_6px_rgba(0,0,0,0.3)] group cursor-pointer"
         onClick={() => {
           if (!isOutOfStock && !isSliding) triggerAdd();
         }}
       >
-        {/* Authentic LED Dot-Matrix Background Texture (from reference video) */}
+        {/* Authentic LED Dot-Matrix Background Texture */}
         <div 
           className="absolute inset-0 rounded-full opacity-35 pointer-events-none"
           style={{
@@ -608,7 +611,7 @@ function Y2KSliderButton({
           }}
         />
 
-        {/* Dynamic sliding fill bar in theme color - 0 opacity at rest so no halo appears */}
+        {/* Dynamic sliding fill bar in theme color */}
         <motion.div 
           className="absolute left-0 top-0 bottom-0 rounded-full z-10 overflow-hidden pointer-events-none"
           style={{ 
@@ -625,27 +628,27 @@ function Y2KSliderButton({
               backgroundSize: "4px 4px"
             }}
           />
-          {/* ADDED text - 100% dead centered across the pill track */}
+          {/* ADDED text - dead centered across the pill track */}
           <div 
-            className="absolute inset-0 flex items-center justify-center font-display font-extrabold text-xs md:text-sm text-black tracking-[0.2em] uppercase"
+            className="absolute inset-0 flex items-center justify-center font-display font-extrabold text-[11px] md:text-sm text-black tracking-[0.18em] uppercase leading-none"
             style={{ opacity: isSliding || justAdded ? 1 : 0, transition: "opacity 0.15s" }}
           >
             ADDED
           </div>
         </motion.div>
 
-        {/* Track Text: SWIPE TO ADD on Mobile, CLICK TO ADD on Desktop - centered with guaranteed clearance from knob */}
+        {/* Track Text: SWIPE TO ADD on Mobile, CLICK TO ADD on Desktop - vertically & horizontally centered in clear area */}
         <div 
-          className="absolute inset-y-0 left-[38px] md:left-[44px] right-[8px] md:right-[12px] flex items-center justify-center pointer-events-none z-10"
+          className="absolute inset-y-0 left-[32px] md:left-[40px] right-[8px] md:right-[10px] flex items-center justify-center pointer-events-none z-10"
           style={{ opacity: isSliding || justAdded ? 0 : 1, transition: "opacity 0.2s" }}
         >
-          <div className="font-display font-bold text-[9px] md:text-[10.5px] tracking-[0.14em] uppercase text-white/95 whitespace-nowrap">
+          <div className="font-display font-bold text-[8.5px] sm:text-[9.5px] md:text-[10.5px] tracking-[0.09em] md:tracking-[0.14em] uppercase text-white/95 whitespace-nowrap leading-none">
             <span className="md:hidden">SWIPE TO ADD</span>
             <span className="hidden md:inline">CLICK TO ADD</span>
           </div>
         </div>
 
-        {/* Circular Slider Knob with 4 DOTT Logo Dots - perfectly centered, dots 100% visible */}
+        {/* Circular Slider Knob with 4 DOTT Logo Dots */}
         {!isOutOfStock && !justAdded && (
           <motion.div
             drag="x"
@@ -654,17 +657,17 @@ function Y2KSliderButton({
             dragMomentum={false}
             onDragEnd={handleDragEnd}
             style={{ x: dragX }}
-            className="absolute left-[4px] top-1/2 -translate-y-1/2 w-[28px] h-[28px] md:w-[30px] md:h-[30px] z-20 flex items-center justify-center cursor-grab active:cursor-grabbing"
+            className="absolute left-[3px] md:left-[4px] top-1/2 -translate-y-1/2 w-[26px] h-[26px] md:w-[30px] md:h-[30px] z-20 flex items-center justify-center cursor-grab active:cursor-grabbing"
           >
             <div 
               className="w-full h-full rounded-full flex items-center justify-center shadow-[0_2px_5px_rgba(0,0,0,0.6)]"
               style={{ backgroundColor: themeColor }}
             >
               <div className="grid grid-cols-2 gap-[2px] items-center justify-center">
-                <span className="w-[5px] h-[5px] bg-black rounded-[0.5px]" />
-                <span className="w-[5px] h-[5px] bg-black rounded-[0.5px]" />
-                <span className="w-[5px] h-[5px] bg-black rounded-[0.5px]" />
-                <span className="w-[5px] h-[5px] bg-black rounded-[0.5px]" />
+                <span className="w-[4.5px] h-[4.5px] md:w-[5px] md:h-[5px] bg-black rounded-[0.5px]" />
+                <span className="w-[4.5px] h-[4.5px] md:w-[5px] md:h-[5px] bg-black rounded-[0.5px]" />
+                <span className="w-[4.5px] h-[4.5px] md:w-[5px] md:h-[5px] bg-black rounded-[0.5px]" />
+                <span className="w-[4.5px] h-[4.5px] md:w-[5px] md:h-[5px] bg-black rounded-[0.5px]" />
               </div>
             </div>
           </motion.div>
@@ -765,7 +768,7 @@ function VaultCard({ slot }: { slot: any }) {
     >
       <div className="w-full h-full rounded-lg overflow-hidden flex flex-col bg-[#111] border border-white/10 shadow-lg">
         {/* Top Image Section */}
-        <div className="relative flex-1 bg-black overflow-hidden flex items-center justify-center">
+        <div className="relative flex-1 min-h-0 bg-black overflow-hidden flex items-center justify-center">
           {/* Retro subtle texture */}
           <div className="absolute inset-0 bg-[radial-gradient(#fff_1px,transparent_1px)] bg-[size:16px_16px] opacity-10 z-10 pointer-events-none" />
           <div className="absolute inset-0 bg-gradient-to-b from-transparent to-black/50 z-0 pointer-events-none" />
@@ -789,7 +792,7 @@ function VaultCard({ slot }: { slot: any }) {
             src={slot.image_url} 
             fill 
             sizes="(max-width: 768px) 50vw, 20vw"
-            className={`object-contain p-6 z-20 filter transition-all duration-500 sepia-[0.3] ${isOutOfStock ? 'opacity-30 grayscale' : 'group-hover:scale-105'}`} 
+            className={`object-contain p-3.5 md:p-6 z-20 filter transition-all duration-500 sepia-[0.3] ${isOutOfStock ? 'opacity-30 grayscale' : 'group-hover:scale-105'}`} 
             alt={slot.name} 
           />
 
@@ -802,26 +805,26 @@ function VaultCard({ slot }: { slot: any }) {
           )}
         </div>
 
-        {/* Bottom Info Section (Solid Color Block) */}
-        <div className="relative h-[38%] z-30 flex flex-col justify-between" style={{ backgroundColor: "#FFFFFF" }}>
+        {/* Bottom Info Section (Solid Color Block - intrinsic height so button never clips on mobile) */}
+        <div className="relative shrink-0 z-30 flex flex-col justify-between px-2 md:px-2.5 pt-2 pb-2.5 gap-2" style={{ backgroundColor: "#FFFFFF" }}>
           
           {/* Pixelated transition edge at the top */}
-          <div className="absolute top-0 left-0 w-full h-8 -translate-y-full flex items-end opacity-100 text-white">
+          <div className="absolute top-0 left-0 w-full h-5 md:h-7 -translate-y-full flex items-end opacity-100 text-white pointer-events-none">
             {/* Manual stepped pixel pattern */}
-            <div className="w-[15%] h-[12px] bg-current" />
-            <div className="w-[10%] h-[4px] bg-current" />
-            <div className="w-[12%] h-[24px] bg-current" />
-            <div className="w-[8%] h-[8px] bg-current" />
-            <div className="w-[20%] h-[16px] bg-current" />
-            <div className="w-[15%] h-[6px] bg-current" />
-            <div className="w-[10%] h-[20px] bg-current" />
-            <div className="w-[10%] h-[10px] bg-current" />
+            <div className="w-[15%] h-[9px] md:h-[12px] bg-current" />
+            <div className="w-[10%] h-[3px] md:h-[4px] bg-current" />
+            <div className="w-[12%] h-[16px] md:h-[22px] bg-current" />
+            <div className="w-[8%] h-[6px] md:h-[8px] bg-current" />
+            <div className="w-[20%] h-[12px] md:h-[16px] bg-current" />
+            <div className="w-[15%] h-[4px] md:h-[6px] bg-current" />
+            <div className="w-[10%] h-[14px] md:h-[20px] bg-current" />
+            <div className="w-[10%] h-[8px] md:h-[10px] bg-current" />
           </div>
 
           {/* Top metadata tags & Price */}
-          <div className="px-3 pt-2 pb-1 flex items-center justify-between gap-2 relative z-10">
+          <div className="px-0.5 flex items-center justify-between gap-1.5 relative z-10">
             <span 
-              className="text-black font-bold text-[8.5px] md:text-[9.5px] font-display uppercase tracking-wider truncate max-w-[140px]" 
+              className="text-black font-bold text-[8.5px] md:text-[9.5px] font-display uppercase tracking-wider truncate min-w-0 flex-1" 
               title={cleanDisplayName(slot.name)}
             >
               {cleanDisplayName(slot.name)}
@@ -830,12 +833,12 @@ function VaultCard({ slot }: { slot: any }) {
             {/* Price display with discounted original price */}
             <div className="flex items-baseline gap-1 font-sans text-[11px] md:text-xs shrink-0">
               <span className="text-black/35 line-through text-[8.5px] md:text-[9px] font-medium">₹49</span>
-              <span className="text-black font-extrabold tracking-tight">₹{slot.price ? (slot.price / 100) : 19}</span>
+              <span className="text-black font-extrabold tracking-tight">₹{slot.price ? (slot.price / 100) : 33}</span>
             </div>
           </div>
           
-          {/* Full-width Y2K Dot Chevron Slider Button (extended to bottom) */}
-          <div className="relative w-full z-10 mt-1">
+          {/* Full-width Y2K Dot Chevron Slider Button */}
+          <div className="relative w-full z-10">
             <style>{`
               @keyframes pulseChevron {
                 0%, 100% { opacity: 0.15; }
@@ -924,7 +927,7 @@ function StampCard({ slot }: { slot: any }) {
     >
       <div className="w-full h-full rounded-lg overflow-hidden flex flex-col bg-[#111] border border-white/10 shadow-lg">
         {/* Top Image Section */}
-        <div className="relative flex-1 bg-black overflow-hidden flex items-center justify-center">
+        <div className="relative flex-1 min-h-0 bg-black overflow-hidden flex items-center justify-center">
           {/* Retro subtle texture */}
           <div className="absolute inset-0 bg-[radial-gradient(#fff_1px,transparent_1px)] bg-[size:16px_16px] opacity-10 z-10 pointer-events-none" />
           <div className="absolute inset-0 bg-gradient-to-b from-transparent to-black/50 z-0 pointer-events-none" />
@@ -948,7 +951,7 @@ function StampCard({ slot }: { slot: any }) {
             src={slot.image_url} 
             fill 
             sizes="(max-width: 768px) 50vw, 20vw"
-            className={`object-contain p-6 z-20 filter transition-all duration-500 sepia-[0.3] ${isOutOfStock ? 'opacity-30 grayscale' : 'group-hover:scale-105'}`} 
+            className={`object-contain p-3.5 md:p-6 z-20 filter transition-all duration-500 sepia-[0.3] ${isOutOfStock ? 'opacity-30 grayscale' : 'group-hover:scale-105'}`} 
             alt={slot.name} 
           />
 
@@ -961,26 +964,26 @@ function StampCard({ slot }: { slot: any }) {
           )}
         </div>
 
-        {/* Bottom Info Section (Solid Color Block) */}
-        <div className="relative h-[38%] z-30 flex flex-col justify-between" style={{ backgroundColor: "#FFFFFF" }}>
+        {/* Bottom Info Section (Solid Color Block - intrinsic height so button never clips on mobile) */}
+        <div className="relative shrink-0 z-30 flex flex-col justify-between px-2 md:px-2.5 pt-2 pb-2.5 gap-2" style={{ backgroundColor: "#FFFFFF" }}>
           
           {/* Pixelated transition edge at the top */}
-          <div className="absolute top-0 left-0 w-full h-8 -translate-y-full flex items-end opacity-100 text-white">
+          <div className="absolute top-0 left-0 w-full h-5 md:h-7 -translate-y-full flex items-end opacity-100 text-white pointer-events-none">
             {/* Manual stepped pixel pattern */}
-            <div className="w-[15%] h-[12px] bg-current" />
-            <div className="w-[10%] h-[4px] bg-current" />
-            <div className="w-[12%] h-[24px] bg-current" />
-            <div className="w-[8%] h-[8px] bg-current" />
-            <div className="w-[20%] h-[16px] bg-current" />
-            <div className="w-[15%] h-[6px] bg-current" />
-            <div className="w-[10%] h-[20px] bg-current" />
-            <div className="w-[10%] h-[10px] bg-current" />
+            <div className="w-[15%] h-[9px] md:h-[12px] bg-current" />
+            <div className="w-[10%] h-[3px] md:h-[4px] bg-current" />
+            <div className="w-[12%] h-[16px] md:h-[22px] bg-current" />
+            <div className="w-[8%] h-[6px] md:h-[8px] bg-current" />
+            <div className="w-[20%] h-[12px] md:h-[16px] bg-current" />
+            <div className="w-[15%] h-[4px] md:h-[6px] bg-current" />
+            <div className="w-[10%] h-[14px] md:h-[20px] bg-current" />
+            <div className="w-[10%] h-[8px] md:h-[10px] bg-current" />
           </div>
 
           {/* Top metadata tags & Price */}
-          <div className="px-3 pt-2 pb-1 flex items-center justify-between gap-2 relative z-10">
+          <div className="px-0.5 flex items-center justify-between gap-1.5 relative z-10">
             <span 
-              className="text-black font-bold text-[8.5px] md:text-[9.5px] font-display uppercase tracking-wider truncate max-w-[140px]" 
+              className="text-black font-bold text-[8.5px] md:text-[9.5px] font-display uppercase tracking-wider truncate min-w-0 flex-1" 
               title={cleanDisplayName(slot.name)}
             >
               {cleanDisplayName(slot.name)}
@@ -989,12 +992,12 @@ function StampCard({ slot }: { slot: any }) {
             {/* Price display with discounted original price */}
             <div className="flex items-baseline gap-1 font-sans text-[11px] md:text-xs shrink-0">
               <span className="text-black/35 line-through text-[8.5px] md:text-[9px] font-medium">₹49</span>
-              <span className="text-black font-extrabold tracking-tight">₹{slot.price ? (slot.price / 100) : 19}</span>
+              <span className="text-black font-extrabold tracking-tight">₹{slot.price ? (slot.price / 100) : 33}</span>
             </div>
           </div>
           
-          {/* Full-width Y2K Dot Chevron Slider Button - PURPLE ACCENTED (extended to bottom) */}
-          <div className="relative w-full z-10 mt-1">
+          {/* Full-width Y2K Dot Chevron Slider Button - PURPLE ACCENTED */}
+          <div className="relative w-full z-10">
             {!isOutOfStock ? (
               <Y2KSliderButton 
                 slot={slot} 

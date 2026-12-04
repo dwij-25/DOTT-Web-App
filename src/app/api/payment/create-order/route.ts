@@ -5,12 +5,13 @@ import { authOptions } from "@/lib/auth";
 import { razorpay } from "@/lib/razorpay";
 import { prisma } from "@/lib/prisma";
 import { sendEmail } from "@/lib/email";
+import { getUnitPriceForSize, normalizeStickerSize, DEFAULT_STICKER_SIZE } from "@/lib/sticker-sizes";
 import crypto from "crypto";
 
 export async function POST(req: Request) {
   const ip = req.headers.get("x-forwarded-for") || "127.0.0.1";
   const endpointName = "create-order";
-  const rateLimit = await checkRateLimit(ip, endpointName, 100, 15);
+  const rateLimit = await checkRateLimit(ip, endpointName, 500, 15);
   if (!rateLimit.success) return new Response(JSON.stringify({ error: "Too many requests" }), { status: 429, headers: { "Content-Type": "application/json" } });
 
   try {
@@ -26,8 +27,10 @@ export async function POST(req: Request) {
       return new NextResponse("Empty cart", { status: 400 });
     }
 
-    // Calculate subtotal from DB prices
+    // Calculate subtotal from DB prices & selected size
     let subtotal = 0;
+    let standard5cmQty = 0;
+    let standard5cmSubtotal = 0;
     const orderItemsData = [];
     
     for (const item of items) {
@@ -35,11 +38,18 @@ export async function POST(req: Request) {
       if (!sticker || !sticker.is_active || sticker.stock < item.quantity) {
         return new NextResponse(`Invalid item: ${item.id}`, { status: 400 });
       }
-      subtotal += sticker.price * item.quantity;
+      const itemSize = normalizeStickerSize(item.customSize);
+      const unitPrice = getUnitPriceForSize(sticker.price, itemSize);
+      subtotal += unitPrice * item.quantity;
+      if (itemSize === DEFAULT_STICKER_SIZE) {
+        standard5cmQty += item.quantity;
+        standard5cmSubtotal += unitPrice * item.quantity;
+      }
       orderItemsData.push({
         sticker_id: sticker.id,
         quantity: item.quantity,
-        price: sticker.price,
+        price: unitPrice,
+        size: itemSize,
       });
     }
 
@@ -55,11 +65,24 @@ export async function POST(req: Request) {
     let isFreeOrder = false;
     
     if (promoCode) {
-      const promo = await prisma.promoCode.findUnique({ where: { code: promoCode } });
+      const normalizedCode = String(promoCode).trim().toUpperCase();
+      const promo = await prisma.promoCode.findUnique({ where: { code: normalizedCode } });
       if (promo && promo.is_active && (!promo.max_uses || promo.used_count < promo.max_uses)) {
-        if (promo.expires_at && promo.expires_at < new Date()) {
-          // expired
-        } else {
+        const isExpired = Boolean(promo.expires_at && promo.expires_at < new Date());
+        let alreadyRedeemedByUser = false;
+        if (promo.max_uses !== null) {
+          const prev = await prisma.order.findFirst({
+            where: {
+              user_id: session.user.id,
+              promo_code_used: promo.code,
+              payment_status: "COMPLETED",
+            },
+            select: { id: true },
+          });
+          alreadyRedeemedByUser = Boolean(prev);
+        }
+
+        if (!isExpired && !alreadyRedeemedByUser) {
           promoCodeUsed = promo.code;
           if (promo.discount_type === "FLAT") {
             discountAmount += promo.discount_value * 100; // in paise
@@ -95,11 +118,11 @@ export async function POST(req: Request) {
       deliveryCharge = 0; // 0 delivery charge
       total = 100; // 1 Rs total
     } else if (isFixedPrice1Rs) {
-      // 1 Rs per sticker = 100 paise * total items
-      const totalStickers = items.reduce((acc: number, item: any) => acc + item.quantity, 0);
-      discountAmount = subtotal - (totalStickers * 100);
+      // 1 Rs per standard 5cm x 5cm sticker; larger sizes remain regular price
+      discountAmount = Math.max(0, standard5cmSubtotal - (standard5cmQty * 100));
+      const discountedSubtotal = subtotal - discountAmount;
       deliveryCharge = isFreeDelivery ? 0 : standardDelivery;
-      total = (totalStickers * 100) + deliveryCharge;
+      total = discountedSubtotal + deliveryCharge;
     } else {
       // Evaluate free delivery based on original subtotal (before discounts)
       deliveryCharge = isFreeDelivery ? 0 : (subtotal < 35000 && subtotal > 0 ? standardDelivery : 0);

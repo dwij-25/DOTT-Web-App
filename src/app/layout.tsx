@@ -71,9 +71,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${syne.variable} ${spaceMono.variable} ${silkscreen.variable} ${pressStart2P.variable} h-full antialiased`}
+      className={`${syne.variable} ${spaceMono.variable} ${silkscreen.variable} ${pressStart2P.variable} h-full antialiased overflow-x-hidden`}
     >
-      <body className="min-h-full flex flex-col bg-dott-bg text-dott-white relative font-body selection:bg-dott-white selection:text-dott-bg">
+      <body className="min-h-full flex flex-col bg-dott-bg text-dott-white relative font-body selection:bg-dott-white selection:text-dott-bg overflow-x-hidden">
         <AuthProvider>
           <SplashScreen />
           <div className="bg-dott-grid fixed inset-0 -z-50 opacity-50 pointer-events-none print:hidden" />
@@ -88,7 +88,7 @@ export default function RootLayout({
             <CartDrawer />
             <Toast />
           </div>
-          <main className="flex-grow pt-20 print:pt-0">
+          <main className="flex-grow pt-28 print:pt-0">
             {children}
           </main>
           <div className="print:hidden">

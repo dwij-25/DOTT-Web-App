@@ -179,7 +179,7 @@ export default function BootSection({ stickers }: { stickers: Sticker[] }) {
           </div>
           
           <div className="flex flex-col items-start lg:items-end gap-4">
-            <div className="font-display font-bold text-4xl">₹20 <span className="text-sm font-body text-white/50">/ sticker</span></div>
+            <div className="font-display font-bold text-4xl">₹{stickers[0]?.price ? stickers[0].price / 100 : 33} <span className="text-sm font-body text-white/50">/ sticker</span></div>
 
             <div className="border border-white/30 px-4 py-2 text-xs tracking-widest">
               DOTT BOOT COLLECTION

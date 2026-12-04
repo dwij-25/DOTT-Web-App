@@ -164,6 +164,7 @@ model OrderItem {
   sticker_id String
   quantity   Int     @default(1)
   price      Int     // price at time of purchase
+  size       String? @default("5cm x 5cm")
   
   order      Order   @relation(fields: [order_id], references: [id])
   sticker    Sticker @relation(fields: [sticker_id], references: [id])

@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { Sticker } from "@prisma/client";
+import { DEFAULT_STICKER_SIZE, normalizeStickerSize } from "@/lib/sticker-sizes";
 
 export interface CartItem {
   sticker: Sticker;
@@ -35,45 +36,50 @@ export const useCartStore = create<CartState>()(
       discountAmount: 0,
 
       addItem: (sticker, customSize) => set((state) => {
-        // If a custom size is provided, remove the default (non-defined) size sticker of the same ID
-        let currentItems = state.items;
-        if (customSize) {
-          currentItems = currentItems.filter(i => !(i.sticker.id === sticker.id && !i.customSize));
-        } else {
-          // If trying to add a non-defined size, but a custom size already exists, don't add it
-          const hasCustom = currentItems.some(i => i.sticker.id === sticker.id && i.customSize);
-          if (hasCustom) return { items: currentItems };
-        }
+        const normalizedSize = normalizeStickerSize(customSize);
+        const currentItems = state.items;
 
-        const existing = currentItems.find(i => i.sticker.id === sticker.id && i.customSize === customSize);
+        const existing = currentItems.find(
+          (i) => i.sticker.id === sticker.id && normalizeStickerSize(i.customSize) === normalizedSize
+        );
         if (existing) {
           return {
-            items: currentItems.map(i => 
-              (i.sticker.id === sticker.id && i.customSize === customSize)
-                ? { ...i, quantity: i.quantity + 1 }
+            items: currentItems.map((i) =>
+              i.sticker.id === sticker.id && normalizeStickerSize(i.customSize) === normalizedSize
+                ? { ...i, quantity: i.quantity + 1, customSize: normalizedSize }
                 : i
-            )
+            ),
           };
         }
-        return { 
-          items: [...currentItems, { sticker, quantity: 1, customSize }]
+        return {
+          items: [...currentItems, { sticker, quantity: 1, customSize: normalizedSize }],
         };
       }),
 
-      removeItem: (stickerId, customSize) => set((state) => ({
-        items: state.items.filter(i => !(i.sticker.id === stickerId && i.customSize === customSize))
-      })),
+      removeItem: (stickerId, customSize) => set((state) => {
+        const normalizedSize = normalizeStickerSize(customSize);
+        return {
+          items: state.items.filter(
+            (i) => !(i.sticker.id === stickerId && normalizeStickerSize(i.customSize) === normalizedSize)
+          ),
+        };
+      }),
 
       updateQuantity: (stickerId, quantity, customSize) => set((state) => {
+        const normalizedSize = normalizeStickerSize(customSize);
         if (quantity <= 0) {
-          return { items: state.items.filter(i => !(i.sticker.id === stickerId && i.customSize === customSize)) };
+          return {
+            items: state.items.filter(
+              (i) => !(i.sticker.id === stickerId && normalizeStickerSize(i.customSize) === normalizedSize)
+            ),
+          };
         }
         return {
-          items: state.items.map(i => 
-            (i.sticker.id === stickerId && i.customSize === customSize)
-              ? { ...i, quantity }
+          items: state.items.map((i) =>
+            i.sticker.id === stickerId && normalizeStickerSize(i.customSize) === normalizedSize
+              ? { ...i, quantity, customSize: normalizedSize }
               : i
-          )
+          ),
         };
       }),
 

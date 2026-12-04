@@ -1,7 +1,16 @@
 "use client";
 
+import { useState } from "react";
 import { Sticker } from "@prisma/client";
 import { useCartStore, useUIStore } from "@/lib/store";
+import {
+  DEFAULT_STICKER_SIZE,
+  STICKER_SIZE_OPTIONS,
+  getStickerSizeOption,
+  getUnitPriceForSize,
+  normalizeStickerSize,
+  formatRupees,
+} from "@/lib/sticker-sizes";
 import { motion } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
@@ -30,27 +39,48 @@ export default function StickerDetailClient({
   const updateQuantity = useCartStore((state) => state.updateQuantity);
   const isOutOfStock = sticker.stock === 0;
 
-  const currentCartItem = items.find(i => i.sticker.id === sticker.id);
+  const [selectedSize, setSelectedSize] = useState<string>(DEFAULT_STICKER_SIZE);
+  const selectedSizeObj = getStickerSizeOption(selectedSize);
+
+  const currentCartItem = items.find(
+    (i) => i.sticker.id === sticker.id && normalizeStickerSize(i.customSize) === selectedSize
+  );
   const currentQty = currentCartItem ? currentCartItem.quantity : 0;
 
-  const priceInRs = sticker.price ? sticker.price / 100 : 20;
+  const basePricePaise = sticker.price || 3300;
+  const activeUnitPricePaise = getUnitPriceForSize(basePricePaise, selectedSize);
+  const priceInRs = activeUnitPricePaise / 100;
+  const devfest70OffPaise = Math.round(activeUnitPricePaise * 0.3);
+  const devfest70OffLabel = selectedSize === DEFAULT_STICKER_SIZE ? "10" : formatRupees(devfest70OffPaise);
+  const basePriceInRs = basePricePaise / 100;
   const freeShippingThreshold = 350;
-  const minStickersForFreeShipping = Math.max(1, Math.ceil(freeShippingThreshold / priceInRs));
-  const freeShippingTotal = minStickersForFreeShipping * priceInRs;
+  const minStickersForFreeShipping = Math.max(1, Math.ceil(freeShippingThreshold / basePriceInRs));
 
-  const handleIncrement = (itemToModify: Sticker = sticker) => {
-    addItem(itemToModify);
-    const existing = items.find(i => i.sticker.id === itemToModify.id);
+  const handleIncrement = (itemToModify: Sticker = sticker, customSizeOverride?: string) => {
+    const sizeToUse =
+      itemToModify.id === sticker.id
+        ? (customSizeOverride || selectedSize)
+        : DEFAULT_STICKER_SIZE;
+    addItem(itemToModify, sizeToUse);
+    const existing = items.find(
+      (i) => i.sticker.id === itemToModify.id && normalizeStickerSize(i.customSize) === normalizeStickerSize(sizeToUse)
+    );
     const nextQty = (existing ? existing.quantity : 0) + 1;
-    useUIStore.getState().setToastMessage(`PACK: ${cleanDisplayName(itemToModify.name)} (${nextQty})`);
+    useUIStore.getState().setToastMessage(`PACK: ${cleanDisplayName(itemToModify.name)} [${getStickerSizeOption(sizeToUse).shortLabel}] (${nextQty})`);
     setTimeout(() => useUIStore.getState().setToastMessage(null), 2000);
   };
 
-  const handleDecrement = (itemToModify: Sticker = sticker) => {
-    const existing = items.find(i => i.sticker.id === itemToModify.id);
+  const handleDecrement = (itemToModify: Sticker = sticker, customSizeOverride?: string) => {
+    const sizeToUse =
+      itemToModify.id === sticker.id
+        ? (customSizeOverride || selectedSize)
+        : DEFAULT_STICKER_SIZE;
+    const existing = items.find(
+      (i) => i.sticker.id === itemToModify.id && normalizeStickerSize(i.customSize) === normalizeStickerSize(sizeToUse)
+    );
     const cur = existing ? existing.quantity : 0;
     if (cur > 0) {
-      updateQuantity(itemToModify.id, cur - 1);
+      updateQuantity(itemToModify.id, cur - 1, sizeToUse);
       if (cur - 1 === 0) {
         useUIStore.getState().setToastMessage(`REMOVED ${cleanDisplayName(itemToModify.name)}`);
       } else {
@@ -62,7 +92,7 @@ export default function StickerDetailClient({
 
   return (
     <>
-      <div className="max-w-7xl mx-auto w-full px-8 md:px-16 lg:px-24 pb-24 flex flex-col lg:flex-row gap-12 lg:gap-24">
+      <div className="max-w-7xl mx-auto w-full px-5 sm:px-8 md:px-16 lg:px-24 pb-24 flex flex-col lg:flex-row gap-10 lg:gap-24">
       
       {/* Left: Image Viewer */}
       <motion.div 
@@ -95,20 +125,25 @@ export default function StickerDetailClient({
           /// {sticker.collection} DROP · OFFICIAL VINYL EDITION
         </div>
         
-        <h1 className="font-display font-black text-4xl md:text-6xl uppercase tracking-tighter mb-4 break-words">
+        <h1 className="font-display font-black text-2xl sm:text-4xl md:text-6xl uppercase tracking-tighter mb-4">
           {cleanDisplayName(sticker.name)}
         </h1>
         
-        <div className="font-display font-bold text-3xl mb-6 text-white flex items-center gap-3">
-          <span>₹{priceInRs}</span>
-          <span className="text-xs font-mono text-white/40 tracking-wider font-normal">/ sticker</span>
+        <div className="font-display font-bold text-3xl mb-6 text-white flex flex-wrap items-center gap-3">
+          <span>₹{formatRupees(activeUnitPricePaise)}</span>
+          <span className="text-xs font-mono text-white/40 tracking-wider font-normal">
+            / {selectedSizeObj.shortLabel.toLowerCase()}
+          </span>
+          <span className="text-[11px] font-mono font-bold bg-[#b4ff39]/15 text-[#b4ff39] border border-[#b4ff39]/40 px-2.5 py-1 rounded tracking-wider">
+            ₹{devfest70OffLabel} WITH DEVFESTAHM (70% OFF)
+          </span>
         </div>
 
-        <p className="text-white/60 text-sm md:text-base mb-8 leading-relaxed font-body">
+        <p className="text-white/60 text-sm md:text-base mb-6 leading-relaxed font-body">
           {sticker.description}
         </p>
 
-        <div className="flex gap-2 flex-wrap mb-8">
+        <div className="flex gap-2 flex-wrap mb-6">
           {sticker.tags.map(tag => (
             <span key={tag} className="border border-white/20 px-3 py-1 text-[10px] md:text-xs tracking-widest text-white/70 uppercase">
               {tag}
@@ -116,7 +151,52 @@ export default function StickerDetailClient({
           ))}
         </div>
 
-        {/* Highlighted Specs: Gloss Finish & Standard 5cm Size */}
+        {/* Size Selector (Sneaker/Apparel-style size picker) */}
+        <div className="mb-6">
+          <div className="flex items-center justify-between mb-2.5">
+            <span className="text-[11px] font-mono font-bold tracking-[0.2em] text-white/80 uppercase">
+              SELECT SIZE <span className="text-[#b4ff39]">({selectedSizeObj.dimensions})</span>
+            </span>
+            <span className="text-[10px] font-mono text-white/40 uppercase tracking-wider">
+              3 SIZES AVAILABLE
+            </span>
+          </div>
+          <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
+            {STICKER_SIZE_OPTIONS.map((opt) => {
+              const isSelected = selectedSize === opt.id;
+              const optPricePaise = getUnitPriceForSize(basePricePaise, opt.id);
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setSelectedSize(opt.id)}
+                  className={`relative p-2 sm:p-3 border-2 rounded-lg text-left transition-all cursor-pointer flex flex-col justify-between gap-2 min-w-0 overflow-hidden ${
+                    isSelected
+                      ? "border-[#b4ff39] bg-[#b4ff39]/10 shadow-[0_0_20px_rgba(180,255,57,0.2)]"
+                      : "border-white/15 bg-[#121212] hover:border-white/40"
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <span className={`inline-block text-[7.5px] sm:text-[8px] font-mono px-1.5 py-0.5 rounded uppercase mb-1.5 whitespace-nowrap ${
+                      isSelected ? "bg-[#b4ff39] text-black font-bold" : "bg-white/10 text-white/60"
+                    }`}>
+                      {opt.badge}
+                    </span>
+                    <div className={`font-display font-black text-[9.5px] sm:text-[13px] tracking-tight whitespace-nowrap truncate ${isSelected ? "text-[#b4ff39]" : "text-white"}`}>
+                      {opt.shortLabel}
+                    </div>
+                    <div className="text-[8.5px] sm:text-[10px] font-mono text-white/50 truncate mt-0.5">{opt.label}</div>
+                  </div>
+                  <div className="font-mono font-extrabold text-xs sm:text-sm text-white pt-1 border-t border-white/10">
+                    ₹{formatRupees(optPricePaise)}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Highlighted Specs: Gloss Finish & Selected Size */}
         <div className="mb-8 grid grid-cols-2 gap-3 p-4 bg-[#141414] border-2 border-white/20 rounded-xl shadow-[0_4px_25px_rgba(0,0,0,0.6)]">
           <div className="flex items-center gap-3.5">
             <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-amber-400/20 to-amber-600/10 border border-amber-400/40 flex items-center justify-center text-xl shrink-0">
@@ -137,7 +217,7 @@ export default function StickerDetailClient({
             <div>
               <span className="block text-[9px] text-white/50 font-mono tracking-widest uppercase">SIZE</span>
               <span className="text-white font-extrabold text-sm md:text-base tracking-wide uppercase font-mono">
-                STANDARD 5 CM
+                {selectedSizeObj.dimensions}
               </span>
             </div>
           </div>
@@ -300,7 +380,9 @@ export default function StickerDetailClient({
                 <div className="flex items-center justify-between mt-3 pt-3 border-t border-white/10">
                   <span className="font-display font-bold text-sm text-white">₹{rec.price / 100}</span>
                   {(() => {
-                    const recItem = items.find(i => i.sticker.id === rec.id);
+                    const recItem = items.find(
+                      (i) => i.sticker.id === rec.id && normalizeStickerSize(i.customSize) === DEFAULT_STICKER_SIZE
+                    );
                     const recQty = recItem ? recItem.quantity : 0;
                     
                     if (recQty === 0) {

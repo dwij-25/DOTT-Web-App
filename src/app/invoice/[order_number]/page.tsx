@@ -87,7 +87,10 @@ export default async function InvoicePage(props: { params: Promise<{ order_numbe
         {order.items.map((item, index) => (
           <div key={item.id} className="grid grid-cols-12 gap-4 border-b border-gray-200 py-4 text-sm items-center">
             <div className="col-span-1 text-gray-400">{index + 1}</div>
-            <div className="col-span-7 font-bold">{item.sticker.name}</div>
+            <div className="col-span-7 font-bold">
+              {item.sticker.name}
+              {item.size ? <span className="text-xs font-normal text-gray-500 ml-2">({item.size})</span> : null}
+            </div>
             <div className="col-span-2 text-center">{item.quantity}</div>
             <div className="col-span-2 text-right">₹{(item.price * item.quantity / 100).toFixed(2)}</div>
           </div>

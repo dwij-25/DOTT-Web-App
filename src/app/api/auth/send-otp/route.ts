@@ -6,16 +6,23 @@ import { checkRateLimit } from "@/lib/rate-limit";
 export async function POST(req: Request) {
   try {
     const ip = req.headers.get("x-forwarded-for") || "127.0.0.1";
-    const rateLimit = await checkRateLimit(ip, "send-otp", 3, 10); // 3 requests per 10 mins
+    // High IP cap so shared venue Wi-Fi (DevFest auditorium) doesn't block attendees
+    const ipLimit = await checkRateLimit(ip, "send-otp-ip", 300, 10);
 
-    if (!rateLimit.success) {
-      return NextResponse.json({ message: rateLimit.message }, { status: 429 });
+    if (!ipLimit.success) {
+      return NextResponse.json({ message: ipLimit.message }, { status: 429 });
     }
 
     const { email, dott_handle } = await req.json();
 
     if (!email || typeof email !== "string" || email.length > 255 || !email.includes("@")) {
       return NextResponse.json({ message: "Valid email is required" }, { status: 400 });
+    }
+
+    // Per-email OTP limit (3 per 10 mins per email)
+    const emailLimit = await checkRateLimit(email.trim().toLowerCase(), "send-otp-email", 3, 10);
+    if (!emailLimit.success) {
+      return NextResponse.json({ message: emailLimit.message }, { status: 429 });
     }
     
     if (dott_handle && (typeof dott_handle !== "string" || dott_handle.length > 30 || !/^[a-zA-Z0-9_.]+$/.test(dott_handle))) {

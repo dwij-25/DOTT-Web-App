@@ -1,6 +1,7 @@
 "use client";
 
 import { useCartStore } from "@/lib/store";
+import { getUnitPriceForSize, normalizeStickerSize, formatRupees } from "@/lib/sticker-sizes";
 import { motion, AnimatePresence } from "framer-motion";
 import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
@@ -25,7 +26,10 @@ export default function CartDrawer() {
   const { data: session } = useSession();
   const router = useRouter();
 
-  const rawSubtotal = items.reduce((acc, item) => acc + (item.sticker.price * item.quantity), 0);
+  const rawSubtotal = items.reduce(
+    (acc, item) => acc + getUnitPriceForSize(item.sticker.price, item.customSize) * item.quantity,
+    0
+  );
   const totalStickerCount = items.reduce((acc, item) => acc + item.quantity, 0);
 
   const handleCheckoutRedirect = () => {
@@ -84,12 +88,14 @@ export default function CartDrawer() {
                         <div className="flex-1 flex flex-col justify-between py-1">
                           <div>
                             <div className="text-xs font-bold">
-                              {item.sticker.name} {item.customSize ? `(${item.customSize})` : ''}
+                              {item.sticker.name}
                             </div>
-                            <div className="text-[10px] text-white/50 tracking-widest">{item.sticker.collection}</div>
+                            <div className="text-[10px] text-[#b4ff39] tracking-widest uppercase font-mono mt-0.5">
+                              {normalizeStickerSize(item.customSize)} · {item.sticker.collection}
+                            </div>
                           </div>
                           <div className="flex justify-between items-center">
-                            <div className="text-xs">₹{item.sticker.price / 100}</div>
+                            <div className="text-xs font-bold">₹{formatRupees(getUnitPriceForSize(item.sticker.price, item.customSize))}</div>
                             <div className="flex items-center gap-3 border border-[#1A1A1A] px-2 py-1">
                               <button onClick={() => updateQuantity(item.sticker.id, item.quantity - 1, item.customSize)} className="text-white/50 hover:text-white">-</button>
                               <span className="text-xs">{item.quantity}</span>
@@ -110,7 +116,7 @@ export default function CartDrawer() {
                   <div className="mb-6">
                     <div className="flex justify-between text-sm font-bold mb-2">
                       <span>SUBTOTAL</span>
-                      <span>₹{rawSubtotal / 100}</span>
+                      <span>₹{formatRupees(rawSubtotal)}</span>
                     </div>
 
                     <div className="text-[10px] text-white/50 tracking-widest mb-6 text-right">

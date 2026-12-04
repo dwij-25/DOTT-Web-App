@@ -7,7 +7,8 @@ import { sendEmail } from "@/lib/email";
 export async function POST(req: Request) {
   try {
     const ip = req.headers.get("x-forwarded-for") || "127.0.0.1";
-    const rateLimit = await checkRateLimit(ip, "register", 5, 60); // 5 registrations per hour per IP
+    // Generous IP allowance for shared event Wi-Fi; OTP verification prevents spam
+    const rateLimit = await checkRateLimit(ip, "register", 250, 60);
 
     if (!rateLimit.success) {
       return NextResponse.json({ message: rateLimit.message }, { status: 429 });

@@ -95,7 +95,7 @@ export async function POST(req: Request) {
       // Build HTML Invoice
       const itemsHtml = order.items.map((item: any) => `
         <tr>
-          <td style="padding: 10px; border-bottom: 1px solid #eee;">${item.sticker.name}</td>
+          <td style="padding: 10px; border-bottom: 1px solid #eee;">${item.sticker.name}${item.size ? ` (${item.size})` : ""}</td>
           <td style="padding: 10px; border-bottom: 1px solid #eee; text-align: center;">${item.quantity}</td>
           <td style="padding: 10px; border-bottom: 1px solid #eee; text-align: right;">₹${(item.price * item.quantity / 100).toFixed(2)}</td>
         </tr>
