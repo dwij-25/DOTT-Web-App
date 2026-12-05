@@ -128,7 +128,7 @@ export default function Navbar() {
             className="flex whitespace-nowrap text-[8px] md:text-[10px] tracking-[0.16em] text-white/90 uppercase will-change-transform items-center"
             style={{ fontFamily: "var(--font-start2p)" }}
             animate={{ x: ["0%", "-50%"] }}
-            transition={{ repeat: Infinity, duration: 34, ease: "linear" }}
+            transition={{ repeat: Infinity, duration: 20, ease: "linear" }}
           >
             {[...Array(6)].map((_, i) => (
               <span key={i} className="pr-8 flex items-center gap-6">
