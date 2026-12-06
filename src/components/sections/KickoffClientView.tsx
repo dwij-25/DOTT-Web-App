@@ -143,7 +143,7 @@ export default function KickoffClientView({ stickers }: { stickers: Sticker[] })
                         </Link>
                         <div className="flex items-center justify-between mt-2">
                           <div className="flex items-baseline gap-1.5 font-mono">
-                            <span className="text-white/35 line-through text-[10px]">₹49</span>
+                            <span className="text-white/35 line-through text-[10px]">₹39</span>
                             <span className="text-white font-extrabold text-sm">
                               ₹{formatRupees(pricePaise)}
                             </span>
