@@ -19,6 +19,11 @@ declare global {
 export default function CheckoutPage() {
   const { items, clearCart } = useCartStore();
   const [isProcessing, setIsProcessing] = useState(false);
+  const [paymentError, setPaymentError] = useState<{
+    title: string;
+    message: string;
+    orderNumber?: string;
+  } | null>(null);
   
   // Address Fields
   const [billerName, setBillerName] = useState("");
@@ -165,6 +170,27 @@ export default function CheckoutPage() {
     };
 
     setIsProcessing(true);
+    setPaymentError(null);
+
+    const markPaymentFailed = async (payload: {
+      razorpay_order_id: string;
+      razorpay_payment_id?: string;
+      reason: string;
+    }) => {
+      try {
+        const failRes = await fetch("/api/payment/fail", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (failRes.ok) {
+          return await failRes.json();
+        }
+      } catch {
+        // Best-effort status update; user still sees the retry prompt
+      }
+      return null;
+    };
 
     try {
       const res = await fetch("/api/payment/create-order", {
@@ -187,6 +213,8 @@ export default function CheckoutPage() {
         return;
       }
 
+      let paymentHandled = false;
+
       const options = {
         key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
         amount: data.amount,
@@ -194,7 +222,25 @@ export default function CheckoutPage() {
         name: "DOTT.",
         description: "Pixel Stickers Drop",
         order_id: data.order_id,
+        modal: {
+          ondismiss: async function () {
+            if (paymentHandled) return;
+            paymentHandled = true;
+            const failData = await markPaymentFailed({
+              razorpay_order_id: data.order_id,
+              reason: "DISMISSED",
+            });
+            setIsProcessing(false);
+            setPaymentError({
+              title: "PAYMENT NOT COMPLETED",
+              message:
+                "Payment failed or you turned back from the payment gateway. Please complete the payment to place your order.",
+              orderNumber: failData?.order_number,
+            });
+          },
+        },
         handler: async function (response: any) {
+          paymentHandled = true;
           const verifyRes = await fetch("/api/payment/verify", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -210,7 +256,18 @@ export default function CheckoutPage() {
             clearCart();
             router.push(`/success?order_id=${verifyData.order_number}`);
           } else {
-            alert("Payment verification failed.");
+            const failData = await markPaymentFailed({
+              razorpay_order_id: response.razorpay_order_id || data.order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              reason: "VERIFICATION_FAILED",
+            });
+            setIsProcessing(false);
+            setPaymentError({
+              title: "PAYMENT VERIFICATION FAILED",
+              message:
+                "The payment could not be verified at the gateway. Please complete the payment to place your order.",
+              orderNumber: failData?.order_number,
+            });
           }
         },
         theme: {
@@ -219,14 +276,30 @@ export default function CheckoutPage() {
       };
 
       const rzp1 = new window.Razorpay(options);
-      rzp1.on('payment.failed', function (response: any){
-        alert(response.error.description || "Payment failed.");
+      rzp1.on('payment.failed', async function (response: any){
+        if (paymentHandled) return;
+        paymentHandled = true;
+        const errDesc = response?.error?.description || "The payment transaction failed.";
+        const failData = await markPaymentFailed({
+          razorpay_order_id: response?.error?.metadata?.order_id || data.order_id,
+          razorpay_payment_id: response?.error?.metadata?.payment_id,
+          reason: "PAYMENT_FAILED",
+        });
+        setIsProcessing(false);
+        setPaymentError({
+          title: "PAYMENT FAILED",
+          message: `${errDesc} Please complete the payment to place your order.`,
+          orderNumber: failData?.order_number,
+        });
       });
       rzp1.open();
 
     } catch (error) {
       console.error(error);
-      alert("Checkout failed. Please ensure you are logged in.");
+      setPaymentError({
+        title: "CHECKOUT ERROR",
+        message: "Unable to initiate payment. Please ensure you are logged in and try again.",
+      });
     } finally {
       setIsProcessing(false);
     }
@@ -253,6 +326,33 @@ export default function CheckoutPage() {
              ← BACK
            </Link>
         </div>
+
+        {paymentError && (
+          <div className="max-w-5xl mx-auto mb-8 border border-red-500/40 bg-red-500/10 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <div className="text-xs font-bold tracking-widest text-red-400 uppercase mb-1">
+                {paymentError.title}
+              </div>
+              <p className="text-xs text-white/80 leading-relaxed">
+                {paymentError.message}
+              </p>
+              {paymentError.orderNumber && (
+                <div className="text-[10px] font-mono text-white/50 mt-2">
+                  ATTEMPT REFERENCE: #{paymentError.orderNumber} (PAYMENT FAILED — NO INVOICE GENERATED)
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={handleCheckout}
+              disabled={isProcessing}
+              className="shrink-0 bg-red-500 text-white font-bold px-5 py-3 text-xs tracking-widest uppercase hover:bg-red-400 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              COMPLETE PAYMENT →
+            </button>
+          </div>
+        )}
+
         <div className="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-16">
           
           {/* Order Summary */}
@@ -446,12 +546,19 @@ export default function CheckoutPage() {
                 <span>₹{formatRupees(total)}</span>
               </div>
 
+              {paymentError && (
+                <div className="mb-4 border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-300 leading-relaxed">
+                  <span className="font-bold block text-red-400 tracking-wider mb-0.5">{paymentError.title}</span>
+                  {paymentError.message}
+                </div>
+              )}
+
               <button 
                 onClick={handleCheckout}
                 disabled={isProcessing}
                 className="w-full bg-white text-black font-bold py-4 tracking-widest text-sm hover:bg-gray-200 transition-colors disabled:opacity-50"
               >
-                {isProcessing ? "PROCESSING..." : "SECURE DROP →"}
+                {isProcessing ? "PROCESSING..." : paymentError ? "COMPLETE PAYMENT →" : "SECURE DROP →"}
               </button>
             </div>
 

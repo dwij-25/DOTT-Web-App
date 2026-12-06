@@ -78,6 +78,7 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
         return "bg-blue-500/20 text-blue-400 border border-blue-500/30";
       case "DELIVERED":
         return "bg-cyan-500/20 text-cyan-400 border border-cyan-500/30";
+      case "FAILED":
       case "CANCELLED":
         return "bg-red-500/20 text-red-400 border border-red-500/30";
       case "PENDING":
@@ -85,6 +86,9 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
         return "bg-yellow-500/20 text-yellow-400 border border-yellow-500/30";
     }
   };
+
+  const canGenerateInvoice = (status: string) =>
+    ["COMPLETED", "SHIPPED", "DELIVERED"].includes(status);
 
 
   const defaultTags = ["HOLO", "MATTE", "RARE", "PROTOTYPE", "ORIGINAL", "PIXEL"];
@@ -156,6 +160,10 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
   };
 
   const downloadInvoice = (order: any) => {
+    if (!canGenerateInvoice(order.payment_status)) {
+      showToast(`No invoice generated for ${order.payment_status} order`);
+      return;
+    }
     // Open the exact official HTML & printable tax invoice provided to users
     window.open(`/invoice/${order.order_number}`, "_blank");
   };
@@ -218,6 +226,7 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
   }, {});
 
   const revenueByDay = orders.reduce((acc: any, order: any) => {
+    if (!canGenerateInvoice(order.payment_status)) return acc;
     const date = new Date(order.created_at).toLocaleDateString();
     acc[date] = (acc[date] || 0) + (order.total / 100);
     return acc;
@@ -661,6 +670,7 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
                                 <option value="COMPLETED">COMPLETED</option>
                                 <option value="SHIPPED">SHIPPED</option>
                                 <option value="DELIVERED">DELIVERED</option>
+                                <option value="FAILED">FAILED</option>
                                 <option value="CANCELLED">CANCELLED</option>
                               </select>
                             </div>
@@ -689,7 +699,7 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
                                         <span className="text-white/60">₹{(item.price || 0) / 100}</span>
                                       </div>
                                       <div className="text-[9px] text-white/40 font-mono mt-0.5">
-                                        {item.sticker?.size || "5cm"} · {item.sticker?.finish || "GLOSS"}
+                                        {item.size || item.sticker?.size || "5cm"} · {item.sticker?.finish || "GLOSS"}
                                       </div>
                                     </div>
                                   </div>
@@ -707,12 +717,18 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
                                 {downloadingOrderId === order.id ? "ZIPPING..." : "DOWNLOAD ZIP"}
                               </button>
 
-                              <button
-                                onClick={() => downloadInvoice(order)}
-                                className="w-full bg-white/10 hover:bg-white hover:text-black border border-white/30 text-white font-bold text-xs py-3 rounded transition-colors tracking-wider text-center cursor-pointer"
-                              >
-                                INVOICE ↗
-                              </button>
+                              {canGenerateInvoice(order.payment_status) ? (
+                                <button
+                                  onClick={() => downloadInvoice(order)}
+                                  className="w-full bg-white/10 hover:bg-white hover:text-black border border-white/30 text-white font-bold text-xs py-3 rounded transition-colors tracking-wider text-center cursor-pointer"
+                                >
+                                  INVOICE ↗
+                                </button>
+                              ) : (
+                                <div className="w-full bg-red-500/10 border border-red-500/20 text-red-400 font-bold text-[11px] py-3 rounded tracking-wider text-center font-mono">
+                                  NO INVOICE ({order.payment_status})
+                                </div>
+                              )}
                             </div>
                           </div>
                         )}
@@ -799,15 +815,21 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
                                     {downloadingOrderId === order.id ? "ZIPPING..." : "DOWNLOAD ZIP"}
                                   </button>
 
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      downloadInvoice(order);
-                                    }}
-                                    className="bg-[#b4ff39] text-black text-[10px] font-bold px-3 py-1.5 hover:bg-white transition-colors tracking-wider rounded cursor-pointer"
-                                  >
-                                    INVOICE ↗
-                                  </button>
+                                  {canGenerateInvoice(order.payment_status) ? (
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        downloadInvoice(order);
+                                      }}
+                                      className="bg-[#b4ff39] text-black text-[10px] font-bold px-3 py-1.5 hover:bg-white transition-colors tracking-wider rounded cursor-pointer"
+                                    >
+                                      INVOICE ↗
+                                    </button>
+                                  ) : (
+                                    <span className="text-[10px] font-mono text-red-400/80 border border-red-500/20 bg-red-500/10 px-2.5 py-1.5 rounded">
+                                      NO INVOICE
+                                    </span>
+                                  )}
 
                                   <button
                                     onClick={(e) => {
@@ -873,6 +895,7 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
                                             <option value="COMPLETED">COMPLETED</option>
                                             <option value="SHIPPED">SHIPPED</option>
                                             <option value="DELIVERED">DELIVERED</option>
+                                            <option value="FAILED">FAILED</option>
                                             <option value="CANCELLED">CANCELLED</option>
                                           </select>
                                         </div>
@@ -903,7 +926,7 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
                                                 <span className="text-white/70">₹{(item.price || 0) / 100}</span>
                                               </div>
                                               <div className="text-[10px] text-white/40 font-mono mt-0.5">
-                                                {item.sticker?.size || "5cm"} · {item.sticker?.finish || "GLOSS"}
+                                                {item.size || item.sticker?.size || "5cm"} · {item.sticker?.finish || "GLOSS"}
                                               </div>
                                             </div>
                                           </div>
@@ -924,15 +947,21 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
                                         {downloadingOrderId === order.id ? "ZIPPING..." : "DOWNLOAD ZIP"}
                                       </button>
 
-                                      <button
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          downloadInvoice(order);
-                                        }}
-                                        className="bg-white/10 hover:bg-white hover:text-black border border-white/30 text-white font-bold text-xs px-4 py-2.5 rounded transition-colors tracking-wider cursor-pointer"
-                                      >
-                                        INVOICE ↗
-                                      </button>
+                                      {canGenerateInvoice(order.payment_status) ? (
+                                        <button
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            downloadInvoice(order);
+                                          }}
+                                          className="bg-white/10 hover:bg-white hover:text-black border border-white/30 text-white font-bold text-xs px-4 py-2.5 rounded transition-colors tracking-wider cursor-pointer"
+                                        >
+                                          INVOICE ↗
+                                        </button>
+                                      ) : (
+                                        <span className="bg-red-500/10 border border-red-500/20 text-red-400 font-bold text-xs px-4 py-2.5 rounded tracking-wider font-mono">
+                                          NO INVOICE ({order.payment_status})
+                                        </span>
+                                      )}
                                     </div>
                                   </div>
                                 </td>

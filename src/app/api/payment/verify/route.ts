@@ -158,6 +158,21 @@ export async function POST(req: Request) {
 
       return NextResponse.json({ success: true, order_number: order.order_number });
     } else {
+      if (typeof razorpay_order_id === "string" && razorpay_order_id.trim()) {
+        const pendingOrder = await prisma.order.findUnique({
+          where: { razorpay_order_id: razorpay_order_id.trim() },
+        });
+        if (
+          pendingOrder &&
+          pendingOrder.user_id === session.user.id &&
+          pendingOrder.payment_status === "PENDING"
+        ) {
+          await prisma.order.update({
+            where: { id: pendingOrder.id },
+            data: { payment_status: "FAILED" },
+          });
+        }
+      }
       return new NextResponse("Invalid Signature", { status: 400 });
     }
   } catch (error) {

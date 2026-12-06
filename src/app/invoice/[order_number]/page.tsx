@@ -33,6 +33,32 @@ export default async function InvoicePage(props: { params: Promise<{ order_numbe
     return <div className="p-8 font-mono">Unauthorized access.</div>;
   }
 
+  // Never generate or expose an invoice for failed, pending, or cancelled transactions
+  const PAID_STATUSES = ["COMPLETED", "SHIPPED", "DELIVERED"];
+  if (!PAID_STATUSES.includes(order.payment_status)) {
+    return (
+      <div className="min-h-screen bg-[#0A0A0A] text-white flex items-center justify-center p-8 font-mono">
+        <div className="max-w-md w-full border border-red-500/40 bg-red-500/10 p-8 text-center">
+          <div className="text-xs font-bold tracking-widest text-red-400 uppercase mb-3">
+            INVOICE NOT AVAILABLE
+          </div>
+          <p className="text-sm text-white/80 mb-4 leading-relaxed">
+            Payment has failed or has not been completed for order #{order.order_number} (Status: {order.payment_status}).
+          </p>
+          <p className="text-xs text-white/50 mb-6">
+            Invoices are only generated after a successful payment transaction. Please complete the payment to place your order.
+          </p>
+          <a
+            href="/checkout"
+            className="inline-block bg-white text-black font-bold text-xs px-5 py-3 tracking-widest uppercase hover:bg-gray-200 transition-colors"
+          >
+            RETURN TO CHECKOUT →
+          </a>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="bg-white min-h-screen text-black font-mono p-8 max-w-4xl mx-auto">
       {/* Print Button (Hidden in print mode via CSS) */}

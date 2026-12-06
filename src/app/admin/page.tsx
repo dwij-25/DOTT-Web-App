@@ -4,7 +4,10 @@ import AdminTabs from "@/components/admin/AdminTabs";
 export default async function AdminDashboard() {
   const [totalOrders, totalRevenue, totalStickers, orders, stickers, users, settings] = await Promise.all([
     prisma.order.count(),
-    prisma.order.aggregate({ _sum: { total: true } }),
+    prisma.order.aggregate({
+      where: { payment_status: { in: ["COMPLETED", "SHIPPED", "DELIVERED"] } },
+      _sum: { total: true },
+    }),
     prisma.sticker.count(),
     prisma.order.findMany({
       orderBy: { created_at: "desc" },
