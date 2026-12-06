@@ -70,7 +70,7 @@ export function getUnitPriceForSize(basePricePaise: number, customSize?: string 
   if (opt.fixedPricePaise !== null) {
     return opt.fixedPricePaise;
   }
-  return basePricePaise || 3300;
+  return basePricePaise || 3900;
 }
 
 export function formatRupees(paise: number): string {

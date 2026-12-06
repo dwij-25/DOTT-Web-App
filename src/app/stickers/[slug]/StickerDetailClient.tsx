@@ -47,11 +47,11 @@ export default function StickerDetailClient({
   );
   const currentQty = currentCartItem ? currentCartItem.quantity : 0;
 
-  const basePricePaise = sticker.price || 3300;
+  const basePricePaise = sticker.price || 3900;
   const activeUnitPricePaise = getUnitPriceForSize(basePricePaise, selectedSize);
   const priceInRs = activeUnitPricePaise / 100;
   const devfest70OffPaise = Math.round(activeUnitPricePaise * 0.3);
-  const devfest70OffLabel = selectedSize === DEFAULT_STICKER_SIZE ? "10" : formatRupees(devfest70OffPaise);
+  const devfest70OffLabel = formatRupees(devfest70OffPaise);
   const basePriceInRs = basePricePaise / 100;
   const freeShippingThreshold = 350;
   const minStickersForFreeShipping = Math.max(1, Math.ceil(freeShippingThreshold / basePriceInRs));

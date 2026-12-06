@@ -67,7 +67,7 @@ export default function DevFestPromoBox() {
             </h3>
 
             <p className="text-white/75 text-xs md:text-sm font-mono mt-2.5 max-w-2xl leading-relaxed">
-              Apply code <strong className="text-white">DEVFESTAHM</strong> at checkout to get <span className="text-[#b4ff39] font-bold">70% OFF your entire pack</span> (stickers at just ₹10 each) for the next 2 days.
+              Apply code <strong className="text-white">DEVFESTAHM</strong> at checkout to get <span className="text-[#b4ff39] font-bold">70% OFF your entire pack</span> (stickers at just ₹11.70 each) for the next 2 days.
             </p>
           </div>
 

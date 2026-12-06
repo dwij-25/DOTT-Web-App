@@ -99,7 +99,7 @@ export default function KickoffClientView({ stickers }: { stickers: Sticker[] })
                 );
                 const qty = cartItem ? cartItem.quantity : 0;
                 const isOutOfStock = sticker.stock === 0;
-                const pricePaise = sticker.price || 3300;
+                const pricePaise = sticker.price || 3900;
 
                 return (
                   <div
@@ -143,7 +143,7 @@ export default function KickoffClientView({ stickers }: { stickers: Sticker[] })
                         </Link>
                         <div className="flex items-center justify-between mt-2">
                           <div className="flex items-baseline gap-1.5 font-mono">
-                            <span className="text-white/35 line-through text-[10px]">₹39</span>
+                            <span className="text-white/35 line-through text-[10px]">₹59</span>
                             <span className="text-white font-extrabold text-sm">
                               ₹{formatRupees(pricePaise)}
                             </span>
