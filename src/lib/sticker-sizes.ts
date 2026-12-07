@@ -11,7 +11,7 @@ export const DEFAULT_STICKER_SIZE = "5cm x 5cm";
 
 /**
  * Available DOTT sticker sizes and fixed prices:
- * - 5cm x 5cm                  -> Base sticker price (Rs 33; ~Rs 10 with DEVFESTAHM 70% off)
+ * - 5cm x 5cm                  -> Base sticker price (Rs 39)
  * - 10cm x 10cm                -> Rs 59 (5900 paise)
  * - A4 Poster (21cm x 29.7cm)  -> Rs 100 (10000 paise)
  */

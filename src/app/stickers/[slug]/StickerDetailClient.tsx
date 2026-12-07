@@ -50,8 +50,6 @@ export default function StickerDetailClient({
   const basePricePaise = sticker.price || 3900;
   const activeUnitPricePaise = getUnitPriceForSize(basePricePaise, selectedSize);
   const priceInRs = activeUnitPricePaise / 100;
-  const devfest70OffPaise = Math.round(activeUnitPricePaise * 0.3);
-  const devfest70OffLabel = formatRupees(devfest70OffPaise);
   const basePriceInRs = basePricePaise / 100;
   const freeShippingThreshold = 350;
   const minStickersForFreeShipping = Math.max(1, Math.ceil(freeShippingThreshold / basePriceInRs));
@@ -133,9 +131,6 @@ export default function StickerDetailClient({
           <span>₹{formatRupees(activeUnitPricePaise)}</span>
           <span className="text-xs font-mono text-white/40 tracking-wider font-normal">
             / {selectedSizeObj.shortLabel.toLowerCase()}
-          </span>
-          <span className="text-[11px] font-mono font-bold bg-[#b4ff39]/15 text-[#b4ff39] border border-[#b4ff39]/40 px-2.5 py-1 rounded tracking-wider">
-            ₹{devfest70OffLabel} WITH DEVFESTAHM (70% OFF)
           </span>
         </div>
 

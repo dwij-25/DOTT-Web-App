@@ -88,7 +88,7 @@ export default function RootLayout({
             <CartDrawer />
             <Toast />
           </div>
-          <main className="flex-grow pt-28 print:pt-0">
+          <main className="flex-grow pt-20 print:pt-0">
             {children}
           </main>
           <div className="print:hidden">
