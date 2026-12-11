@@ -6,6 +6,9 @@ import DottIdCard from "@/components/ui/DottIdCard";
 import { toPng } from "html-to-image";
 import { ShieldCheck, Package, Zap, History, Download, ArrowUpRight, Crosshair } from "lucide-react";
 import TierPerksModal from "./TierPerksModal";
+import { classifyOrderItem, summarizeOrderCategories } from "@/lib/order-item-type";
+
+const PAID_ORDER_STATUSES = ["COMPLETED", "SHIPPED", "DELIVERED"];
 
 export default function ProfileTabs({ user, hasPassword, currentTarget, progress }: any) {
   const [activeTab, setActiveTab] = useState("DOTT ID");
@@ -215,21 +218,30 @@ export default function ProfileTabs({ user, hasPassword, currentTarget, progress
                   </div>
                 </div>
               ) : (
-                displayOrders.map((order: any) => (
+                displayOrders.map((order: any) => {
+                  const isPaidOrder = PAID_ORDER_STATUSES.includes(order.payment_status);
+                  const categorySummary = summarizeOrderCategories(order.items);
+                  return (
                   <div key={order.id} className="border border-white/20 bg-[#050505] overflow-hidden group hover:border-white/40 transition-colors">
                     <div className="flex flex-col md:flex-row justify-between items-start md:items-center p-6 border-b border-white/10 bg-white/[0.02]">
                       <div>
                         <div className="flex items-center gap-3 mb-2">
                           <span className="font-display font-bold tracking-[0.2em] text-lg text-white/90">{order.order_number}</span>
                           <span className={`text-[9px] px-2 py-1 tracking-[0.2em] font-bold ${
-                            order.payment_status === "COMPLETED" ? "bg-white text-black" : "bg-red-500/10 text-red-500 border border-red-500/30"
+                            order.payment_status === "DELIVERED"
+                              ? "bg-cyan-400 text-black"
+                              : order.payment_status === "SHIPPED"
+                                ? "bg-blue-400 text-black"
+                                : isPaidOrder
+                                  ? "bg-white text-black"
+                                  : "bg-red-500/10 text-red-500 border border-red-500/30"
                           }`}>
-                            {order.payment_status === "COMPLETED" ? "SECURED" : "FAILED"}
+                            {order.payment_status === "COMPLETED" ? "SECURED" : isPaidOrder ? order.payment_status : "FAILED"}
                           </span>
                         </div>
                         <div className="text-xs text-white/40 tracking-widest font-mono">
                           {new Date(order.created_at).toLocaleString()}
-                          {order.payment_status !== "COMPLETED" && order.razorpay_payment_id && (
+                          {!isPaidOrder && order.razorpay_payment_id && (
                             <>
                               <span className="mx-2">•</span>
                               <span>TXN: {order.razorpay_payment_id}</span>
@@ -242,7 +254,7 @@ export default function ProfileTabs({ user, hasPassword, currentTarget, progress
                           <div className="font-display font-bold text-xl">₹{(order.total / 100).toFixed(2)}</div>
                           <div className="text-[9px] text-white/40 tracking-[0.2em]">TOTAL SECURED</div>
                         </div>
-                        {order.payment_status === "COMPLETED" ? (
+                        {isPaidOrder ? (
                           <a 
                             href={`/invoice/${order.order_number}`}
                             target="_blank"
@@ -265,23 +277,47 @@ export default function ProfileTabs({ user, hasPassword, currentTarget, progress
                     </div>
                     
                     <div className="p-6">
-                      <div className="text-[10px] text-white/30 tracking-[0.2em] mb-4">MANIFEST CONTENTS</div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                        <div className="text-[10px] text-white/30 tracking-[0.2em]">MANIFEST CONTENTS</div>
+                        <div className="flex flex-wrap items-center gap-1.5 font-mono text-[9px]">
+                          {categorySummary.stickers > 0 && (
+                            <span className="bg-white/10 text-white/75 px-2 py-0.5 rounded font-bold">{categorySummary.stickers} STICKER{categorySummary.stickers > 1 ? 'S' : ''}</span>
+                          )}
+                          {categorySummary.stamps > 0 && (
+                            <span className="bg-[#A855F7] text-white px-2 py-0.5 rounded font-black">{categorySummary.stamps} STAMP{categorySummary.stamps > 1 ? 'S' : ''}</span>
+                          )}
+                          {categorySummary.posters > 0 && (
+                            <span className="bg-[#b4ff39] text-black px-2 py-0.5 rounded font-black">{categorySummary.posters} POSTER{categorySummary.posters > 1 ? 'S' : ''}</span>
+                          )}
+                        </div>
+                      </div>
                       <div className="flex flex-wrap gap-3">
-                        {order.items.map((item: any) => (
-                          <div key={item.id} className="flex items-center gap-3 bg-white/5 border border-white/10 p-3 pr-6 hover:bg-white/10 transition-colors">
-                            <div className="w-10 h-10 bg-black flex items-center justify-center p-1 border border-white/5">
-                              <img src={item.sticker.image_url} alt={item.sticker.name} className="w-full h-full object-contain" />
+                        {order.items.map((item: any) => {
+                          const itemType = classifyOrderItem(item);
+                          return (
+                            <div key={item.id} className={`flex items-center gap-3 p-3 pr-5 rounded transition-colors ${itemType.cardClassName}`}>
+                              <div className="w-10 h-10 bg-black flex items-center justify-center p-1 border border-white/10 shrink-0">
+                                <img src={item.sticker.image_url} alt={item.sticker.name} className="w-full h-full object-contain" />
+                              </div>
+                              <div>
+                                <div className="flex items-center gap-2 mb-1">
+                                  <span className={`text-[8px] px-1.5 py-0.5 rounded tracking-wider uppercase font-mono ${itemType.badgeClassName}`}>
+                                    {itemType.label}
+                                  </span>
+                                  <span className="text-xs font-bold tracking-wider text-white/95">{item.sticker.name}</span>
+                                </div>
+                                <div className={`text-[10px] font-mono tracking-widest ${itemType.sizeClassName}`}>
+                                  QTY: {item.quantity} · {item.size || item.sticker?.size || "5cm x 5cm"}
+                                </div>
+                              </div>
                             </div>
-                            <div>
-                              <div className="text-xs font-bold tracking-wider mb-1 text-white/90">{item.sticker.name}</div>
-                              <div className="text-[10px] text-white/50 font-mono tracking-widest">QTY: {item.quantity}</div>
-                            </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     </div>
                   </div>
-                ))
+                  );
+                })
               )}
             </motion.div>
           )}

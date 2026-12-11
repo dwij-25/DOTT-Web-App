@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
 import AiModelStudio from "./AiModelStudio";
 import A4StickerSheetModal from "./A4StickerSheetModal";
+import { classifyOrderItem, summarizeOrderCategories } from "@/lib/order-item-type";
 
 export default function AdminTabs({ stats, orders, stickers, users, settings = {} }: any) {
   const router = useRouter();
@@ -603,6 +604,7 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
                       : (order.delivery_address || {});
                     const customerName = addr.billerName || order.user?.name || "Customer";
                     const totalStickerCount = order.items?.reduce((acc: any, i: any) => acc + i.quantity, 0) || 0;
+                    const categorySummary = summarizeOrderCategories(order.items);
 
                     return (
                       <div key={order.id} className="border border-white/15 bg-[#111] rounded-lg overflow-hidden transition-all">
@@ -627,9 +629,15 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
 
                           <div className="flex items-center justify-between text-xs pt-2 border-t border-white/10 font-mono">
                             <span className="text-white/60">{formatOrderDate(order.created_at)}</span>
-                            <div className="flex items-center gap-2">
-                              <span className="text-white/50 text-[11px]">{totalStickerCount} {totalStickerCount === 1 ? 'sticker' : 'stickers'}</span>
-                              <span className="font-bold text-white text-sm">₹{order.total / 100}</span>
+                            <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                              <span className="text-white/50 text-[11px]">{totalStickerCount} {totalStickerCount === 1 ? 'item' : 'items'}</span>
+                              {categorySummary.posters > 0 && (
+                                <span className="bg-[#b4ff39] text-black text-[9px] font-black px-1.5 py-0.5 rounded">{categorySummary.posters} POSTER{categorySummary.posters > 1 ? 'S' : ''}</span>
+                              )}
+                              {categorySummary.stamps > 0 && (
+                                <span className="bg-[#A855F7] text-white text-[9px] font-black px-1.5 py-0.5 rounded">{categorySummary.stamps} STAMP{categorySummary.stamps > 1 ? 'S' : ''}</span>
+                              )}
+                              <span className="font-bold text-white text-sm ml-1">₹{order.total / 100}</span>
                             </div>
                           </div>
 
@@ -675,35 +683,56 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
                               </select>
                             </div>
 
-                            {/* Stickers Ordered */}
+                            {/* Stickers / Posters / Stamps Ordered */}
                             <div>
-                              <div className="text-[10px] text-white/50 uppercase tracking-widest font-mono mb-2">
-                                STICKERS ORDERED ({totalStickerCount})
+                              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                                <div className="text-[10px] text-white/50 uppercase tracking-widest font-mono">
+                                  ORDERED ITEMS ({totalStickerCount})
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1.5 font-mono text-[9px]">
+                                  {categorySummary.stickers > 0 && (
+                                    <span className="bg-white/10 text-white/75 px-1.5 py-0.5 rounded font-bold">{categorySummary.stickers} STICKER{categorySummary.stickers > 1 ? 'S' : ''}</span>
+                                  )}
+                                  {categorySummary.stamps > 0 && (
+                                    <span className="bg-[#A855F7] text-white px-1.5 py-0.5 rounded font-black">{categorySummary.stamps} STAMP{categorySummary.stamps > 1 ? 'S' : ''}</span>
+                                  )}
+                                  {categorySummary.posters > 0 && (
+                                    <span className="bg-[#b4ff39] text-black px-1.5 py-0.5 rounded font-black">{categorySummary.posters} POSTER{categorySummary.posters > 1 ? 'S' : ''}</span>
+                                  )}
+                                </div>
                               </div>
                               <div className="grid grid-cols-2 gap-2">
-                                {order.items?.map((item: any) => (
-                                  <div key={item.id} className="bg-[#151515] border border-white/10 p-2 rounded flex flex-col justify-between">
-                                    <div className="aspect-square bg-black rounded flex items-center justify-center p-2 mb-2 overflow-hidden border border-white/5">
-                                      {item.sticker?.image_url ? (
-                                        <img src={item.sticker.image_url} alt={item.sticker.name} className="w-full h-full object-contain" />
-                                      ) : (
-                                        <span className="text-[9px] text-white/30">N/A</span>
-                                      )}
+                                {order.items?.map((item: any) => {
+                                  const itemType = classifyOrderItem(item);
+                                  return (
+                                    <div key={item.id} className={`p-2 rounded flex flex-col justify-between ${itemType.cardClassName}`}>
+                                      <div className="flex items-center justify-between mb-1.5">
+                                        <span className={`text-[9px] px-1.5 py-0.5 rounded tracking-wider uppercase font-mono ${itemType.badgeClassName}`}>
+                                          {itemType.label}
+                                        </span>
+                                      </div>
+                                      <div className="aspect-square bg-black rounded flex items-center justify-center p-2 mb-2 overflow-hidden border border-white/10">
+                                        {item.sticker?.image_url ? (
+                                          <img src={item.sticker.image_url} alt={item.sticker.name} className="w-full h-full object-contain" />
+                                        ) : (
+                                          <span className="text-[9px] text-white/30">N/A</span>
+                                        )}
+                                      </div>
+                                      <div>
+                                        <div className="font-bold text-white text-[11px] truncate" title={item.sticker?.name}>
+                                          {item.sticker?.name || "Sticker"}
+                                        </div>
+                                        <div className="flex items-center justify-between mt-1 text-[10px] font-mono">
+                                          <span className={`px-1 py-0.5 rounded ${itemType.qtyClassName}`}>x{item.quantity}</span>
+                                          <span className="text-white/75">₹{(item.price || 0) / 100}</span>
+                                        </div>
+                                        <div className={`text-[9px] font-mono mt-0.5 ${itemType.sizeClassName}`}>
+                                          {item.size || item.sticker?.size || "5cm"} · {item.sticker?.finish || "GLOSS"}
+                                        </div>
+                                      </div>
                                     </div>
-                                    <div>
-                                      <div className="font-bold text-white text-[11px] truncate" title={item.sticker?.name}>
-                                        {item.sticker?.name || "Sticker"}
-                                      </div>
-                                      <div className="flex items-center justify-between mt-1 text-[10px] font-mono">
-                                        <span className="bg-[#b4ff39]/20 text-[#b4ff39] px-1 py-0.5 rounded font-bold">x{item.quantity}</span>
-                                        <span className="text-white/60">₹{(item.price || 0) / 100}</span>
-                                      </div>
-                                      <div className="text-[9px] text-white/40 font-mono mt-0.5">
-                                        {item.size || item.sticker?.size || "5cm"} · {item.sticker?.finish || "GLOSS"}
-                                      </div>
-                                    </div>
-                                  </div>
-                                ))}
+                                  );
+                                })}
                               </div>
                             </div>
 
@@ -767,6 +796,7 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
                         const customerName = addr.billerName || order.user?.name || "Customer";
                         const customerPhone = addr.billerMobile || "N/A";
                         const totalStickers = order.items?.reduce((acc: any, i: any) => acc + i.quantity, 0) || 0;
+                        const categorySummary = summarizeOrderCategories(order.items);
 
                         return (
                           <React.Fragment key={order.id}>
@@ -789,9 +819,21 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
                                 )}
                               </td>
                               <td className="py-4 px-4 font-mono text-xs">
-                                <span className="bg-white/10 text-white px-2 py-1 rounded font-bold text-[11px]">
-                                  {totalStickers} {totalStickers === 1 ? 'sticker' : 'stickers'}
-                                </span>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="bg-white/10 text-white px-2 py-1 rounded font-bold text-[11px]">
+                                    {totalStickers} {totalStickers === 1 ? 'item' : 'items'}
+                                  </span>
+                                  {categorySummary.posters > 0 && (
+                                    <span className="bg-[#b4ff39] text-black px-1.5 py-0.5 rounded font-black text-[10px]">
+                                      {categorySummary.posters}P
+                                    </span>
+                                  )}
+                                  {categorySummary.stamps > 0 && (
+                                    <span className="bg-[#A855F7] text-white px-1.5 py-0.5 rounded font-black text-[10px]">
+                                      {categorySummary.stamps}S
+                                    </span>
+                                  )}
+                                </div>
                               </td>
                               <td className="py-4 px-4 font-body whitespace-nowrap">
                                 <div className="font-bold text-white text-sm">₹{order.total / 100}</div>
@@ -902,35 +944,62 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
                                       </div>
                                     </div>
 
-                                    {/* Stickers Gallery */}
+                                    {/* Ordered Items Gallery */}
                                     <div>
-                                      <div className="text-xs font-bold text-white uppercase tracking-wider font-mono mb-3">
-                                        ORDERED STICKERS ({totalStickers} items)
+                                      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                                        <div className="text-xs font-bold text-white uppercase tracking-wider font-mono">
+                                          ORDERED ITEMS ({totalStickers} items)
+                                        </div>
+                                        <div className="flex flex-wrap items-center gap-2 font-mono text-[10px]">
+                                          {categorySummary.stickers > 0 && (
+                                            <span className="bg-white/10 border border-white/15 text-white/80 px-2 py-0.5 rounded font-bold">
+                                              {categorySummary.stickers} STICKER{categorySummary.stickers > 1 ? 'S' : ''}
+                                            </span>
+                                          )}
+                                          {categorySummary.stamps > 0 && (
+                                            <span className="bg-[#A855F7] text-white px-2 py-0.5 rounded font-black">
+                                              {categorySummary.stamps} STAMP{categorySummary.stamps > 1 ? 'S' : ''}
+                                            </span>
+                                          )}
+                                          {categorySummary.posters > 0 && (
+                                            <span className="bg-[#b4ff39] text-black px-2 py-0.5 rounded font-black">
+                                              {categorySummary.posters} POSTER{categorySummary.posters > 1 ? 'S' : ''}
+                                            </span>
+                                          )}
+                                        </div>
                                       </div>
                                       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
-                                        {order.items?.map((item: any) => (
-                                          <div key={item.id} className="bg-[#111] border border-white/15 p-2.5 rounded flex flex-col justify-between">
-                                            <div className="aspect-square bg-black border border-white/10 rounded flex items-center justify-center p-2 mb-2 overflow-hidden">
-                                              {item.sticker?.image_url ? (
-                                                <img src={item.sticker.image_url} alt={item.sticker.name} className="w-full h-full object-contain" />
-                                              ) : (
-                                                <span className="text-[9px] text-white/30 font-mono">NO IMAGE</span>
-                                              )}
+                                        {order.items?.map((item: any) => {
+                                          const itemType = classifyOrderItem(item);
+                                          return (
+                                            <div key={item.id} className={`p-2.5 rounded flex flex-col justify-between ${itemType.cardClassName}`}>
+                                              <div className="flex items-center justify-between mb-1.5">
+                                                <span className={`text-[9px] px-1.5 py-0.5 rounded tracking-wider uppercase font-mono ${itemType.badgeClassName}`}>
+                                                  {itemType.label}
+                                                </span>
+                                              </div>
+                                              <div className="aspect-square bg-black border border-white/10 rounded flex items-center justify-center p-2 mb-2 overflow-hidden">
+                                                {item.sticker?.image_url ? (
+                                                  <img src={item.sticker.image_url} alt={item.sticker.name} className="w-full h-full object-contain" />
+                                                ) : (
+                                                  <span className="text-[9px] text-white/30 font-mono">NO IMAGE</span>
+                                                )}
+                                              </div>
+                                              <div>
+                                                <div className="font-bold text-white text-xs truncate" title={item.sticker?.name}>
+                                                  {item.sticker?.name || "Sticker"}
+                                                </div>
+                                                <div className="flex items-center justify-between mt-1 text-[11px] font-mono">
+                                                  <span className={`px-1.5 py-0.5 rounded ${itemType.qtyClassName}`}>x{item.quantity}</span>
+                                                  <span className="text-white/80">₹{(item.price || 0) / 100}</span>
+                                                </div>
+                                                <div className={`text-[10px] font-mono mt-0.5 ${itemType.sizeClassName}`}>
+                                                  {item.size || item.sticker?.size || "5cm"} · {item.sticker?.finish || "GLOSS"}
+                                                </div>
+                                              </div>
                                             </div>
-                                            <div>
-                                              <div className="font-bold text-white text-xs truncate" title={item.sticker?.name}>
-                                                {item.sticker?.name || "Sticker"}
-                                              </div>
-                                              <div className="flex items-center justify-between mt-1 text-[11px] font-mono">
-                                                <span className="bg-[#b4ff39]/20 text-[#b4ff39] px-1.5 py-0.5 rounded font-bold">x{item.quantity}</span>
-                                                <span className="text-white/70">₹{(item.price || 0) / 100}</span>
-                                              </div>
-                                              <div className="text-[10px] text-white/40 font-mono mt-0.5">
-                                                {item.size || item.sticker?.size || "5cm"} · {item.sticker?.finish || "GLOSS"}
-                                              </div>
-                                            </div>
-                                          </div>
-                                        ))}
+                                          );
+                                        })}
                                       </div>
                                     </div>
 
