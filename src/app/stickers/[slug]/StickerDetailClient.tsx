@@ -49,10 +49,10 @@ export default function StickerDetailClient({
   );
   const currentQty = currentCartItem ? currentCartItem.quantity : 0;
 
-  const basePricePaise = sticker.price || (isPoster ? 10000 : 3900);
+  const basePricePaise = sticker.price || (isPoster ? 10000 : 2900);
   const activeUnitPricePaise = getUnitPriceForSize(basePricePaise, selectedSize, isPoster);
   const priceInRs = activeUnitPricePaise / 100;
-  const basePriceInRs = isPoster ? 39 : basePricePaise / 100;
+  const basePriceInRs = isPoster ? 29 : basePricePaise / 100;
   const freeShippingThreshold = 350;
   const minStickersForFreeShipping = Math.max(1, Math.ceil(freeShippingThreshold / basePriceInRs));
 

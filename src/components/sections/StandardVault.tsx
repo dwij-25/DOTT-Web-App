@@ -573,7 +573,7 @@ function Y2KSliderButton({
               </span>
             </div>
             <span className="text-[9px] md:text-[10px] font-mono font-extrabold tracking-tight leading-none mt-0.5" style={{ color: themeColor }}>
-              ₹{(qty * ((slot.price || 3900) / 100))}
+              ₹{(qty * ((slot.price || 2900) / 100))}
             </span>
           </div>
 
@@ -840,8 +840,8 @@ function VaultCard({ slot }: { slot: any }) {
                 </>
               ) : (
                 <>
-                  <span className="text-black/35 line-through text-[8.5px] md:text-[9px] font-medium">₹59</span>
-                  <span className="text-black font-extrabold tracking-tight">₹{slot.price ? (slot.price / 100) : 39}</span>
+                  <span className="text-black/35 line-through text-[8.5px] md:text-[9px] font-medium">₹39</span>
+                  <span className="text-black font-extrabold tracking-tight">₹{slot.price ? (slot.price / 100) : 29}</span>
                 </>
               )}
             </div>
@@ -1008,8 +1008,8 @@ function StampCard({ slot }: { slot: any }) {
                 </>
               ) : (
                 <>
-                  <span className="text-black/35 line-through text-[8.5px] md:text-[9px] font-medium">₹59</span>
-                  <span className="text-black font-extrabold tracking-tight">₹{slot.price ? (slot.price / 100) : 39}</span>
+                  <span className="text-black/35 line-through text-[8.5px] md:text-[9px] font-medium">₹39</span>
+                  <span className="text-black font-extrabold tracking-tight">₹{slot.price ? (slot.price / 100) : 29}</span>
                 </>
               )}
             </div>

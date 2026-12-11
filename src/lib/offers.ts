@@ -37,7 +37,7 @@ export function calculateFreeStickersOffer(
   let totalRawSubtotal = 0;
 
   for (const item of items) {
-    const unitPrice = item.price || 3900;
+    const unitPrice = item.price || 2900;
     const qty = Math.max(0, item.quantity);
     totalRawSubtotal += unitPrice * qty;
 

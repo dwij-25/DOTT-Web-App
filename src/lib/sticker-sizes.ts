@@ -4,17 +4,17 @@ export interface StickerSizeOption {
   label: string;
   dimensions: string;
   badge: string;
-  fixedPricePaise: number | null; // null => Rs 39 standard 5x5 price
+  fixedPricePaise: number | null; // null => Rs 29 standard 5x5 price
 }
 
 export const DEFAULT_STICKER_SIZE = "5cm x 5cm";
 export const A4_POSTER_SIZE = "A4 Poster (21cm x 29.7cm)";
-export const STANDARD_5CM_PRICE_PAISE = 3900;
+export const STANDARD_5CM_PRICE_PAISE = 2900;
 
 /**
  * Available DOTT sticker sizes and fixed prices:
- * - 5cm x 5cm                  -> Rs 39 (3900 paise)
- * - 10cm x 10cm                -> Rs 59 (5900 paise)
+ * - 5cm x 5cm                  -> Rs 29 (2900 paise)
+ * - 10cm x 10cm                -> Rs 49 (4900 paise)
  * - A4 Poster (21cm x 29.7cm)  -> Rs 100 (10000 paise)
  */
 export const STICKER_SIZE_OPTIONS: StickerSizeOption[] = [
@@ -32,7 +32,7 @@ export const STICKER_SIZE_OPTIONS: StickerSizeOption[] = [
     label: "LARGE STICKER",
     dimensions: "10cm × 10cm",
     badge: "LARGE",
-    fixedPricePaise: 5900,
+    fixedPricePaise: 4900,
   },
   {
     id: "A4 Poster (21cm x 29.7cm)",
@@ -86,7 +86,7 @@ export function getStickerSizeOption(customSize?: string | null): StickerSizeOpt
 /**
  * Returns unit price in paise for a given base sticker price (paise) and size.
  * Posters store 10000 paise (Rs 100) as their base DB price so A4 is Rs 100 by default,
- * while selecting 5cm x 5cm on a poster uses the standard 5x5 price (Rs 39 / 3900 paise).
+ * while selecting 5cm x 5cm on a poster uses the standard 5x5 price (Rs 29 / 2900 paise).
  */
 export function getUnitPriceForSize(
   basePricePaise: number,
