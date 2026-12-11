@@ -4,7 +4,7 @@ import { useState, useMemo, useRef, useEffect } from "react";
 import { Sticker } from "@prisma/client";
 import { motion, useMotionValue, useTransform, animate } from "framer-motion";
 import { useCartStore, useUIStore } from "@/lib/store";
-import { DEFAULT_STICKER_SIZE, normalizeStickerSize } from "@/lib/sticker-sizes";
+import { getDefaultSizeForSticker, isPosterItem, normalizeStickerSize } from "@/lib/sticker-sizes";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
@@ -463,8 +463,9 @@ function Y2KSliderButton({
   const addItem = useCartStore(state => state.addItem);
   const updateQuantity = useCartStore(state => state.updateQuantity);
 
+  const defaultSize = getDefaultSizeForSticker(slot);
   const cartItem = items.find(
-    (i) => i.sticker.id === slot.id && normalizeStickerSize(i.customSize) === DEFAULT_STICKER_SIZE
+    (i) => i.sticker.id === slot.id && normalizeStickerSize(i.customSize) === defaultSize
   );
   const qty = cartItem ? cartItem.quantity : 0;
 
@@ -496,7 +497,7 @@ function Y2KSliderButton({
     animate(dragX, dragWidth, { type: "tween", duration: 0.28, ease: "easeOut" });
 
     // Add item to cart
-    addItem(slot as Sticker);
+    addItem(slot as Sticker, defaultSize);
     useUIStore.getState().setToastMessage(`ADDED ${cleanDisplayName(slot.name)} TO PACK`);
     setTimeout(() => useUIStore.getState().setToastMessage(null), 2000);
 
@@ -520,7 +521,7 @@ function Y2KSliderButton({
   const handleMinus = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (qty > 0) {
-      updateQuantity(slot.id, qty - 1);
+      updateQuantity(slot.id, qty - 1, defaultSize);
       if (qty - 1 === 0) {
         useUIStore.getState().setToastMessage(`REMOVED ${cleanDisplayName(slot.name)}`);
       }
@@ -530,7 +531,7 @@ function Y2KSliderButton({
 
   const handlePlus = (e: React.MouseEvent) => {
     e.stopPropagation();
-    addItem(slot as Sticker);
+    addItem(slot as Sticker, defaultSize);
     useUIStore.getState().setToastMessage(`PACK: ${cleanDisplayName(slot.name)} (${qty + 1})`);
     setTimeout(() => useUIStore.getState().setToastMessage(null), 2000);
   };
@@ -830,10 +831,19 @@ function VaultCard({ slot }: { slot: any }) {
               {cleanDisplayName(slot.name)}
             </span>
             
-            {/* Price display with discounted original price */}
+            {/* Price display with discounted original price for stickers or A4 tag for posters */}
             <div className="flex items-baseline gap-1 font-sans text-[11px] md:text-xs shrink-0">
-              <span className="text-black/35 line-through text-[8.5px] md:text-[9px] font-medium">₹59</span>
-              <span className="text-black font-extrabold tracking-tight">₹{slot.price ? (slot.price / 100) : 39}</span>
+              {isPosterItem(slot) ? (
+                <>
+                  <span className="bg-black text-[#b4ff39] text-[8px] font-mono font-bold px-1 py-0.5 rounded">A4</span>
+                  <span className="text-black font-extrabold tracking-tight">₹{slot.price ? (slot.price / 100) : 100}</span>
+                </>
+              ) : (
+                <>
+                  <span className="text-black/35 line-through text-[8.5px] md:text-[9px] font-medium">₹59</span>
+                  <span className="text-black font-extrabold tracking-tight">₹{slot.price ? (slot.price / 100) : 39}</span>
+                </>
+              )}
             </div>
           </div>
           
@@ -850,7 +860,7 @@ function VaultCard({ slot }: { slot: any }) {
               <Y2KSliderButton 
                 slot={slot} 
                 themeColor="#E83C3C" 
-                onAdd={() => addItem(slot as Sticker)} 
+                onAdd={() => addItem(slot as Sticker, getDefaultSizeForSticker(slot))} 
                 isOutOfStock={isOutOfStock} 
               />
             ) : !notifyMode ? (
@@ -989,10 +999,19 @@ function StampCard({ slot }: { slot: any }) {
               {cleanDisplayName(slot.name)}
             </span>
             
-            {/* Price display with discounted original price */}
+            {/* Price display with discounted original price for stickers or A4 tag for posters */}
             <div className="flex items-baseline gap-1 font-sans text-[11px] md:text-xs shrink-0">
-              <span className="text-black/35 line-through text-[8.5px] md:text-[9px] font-medium">₹59</span>
-              <span className="text-black font-extrabold tracking-tight">₹{slot.price ? (slot.price / 100) : 39}</span>
+              {isPosterItem(slot) ? (
+                <>
+                  <span className="bg-black text-[#b4ff39] text-[8px] font-mono font-bold px-1 py-0.5 rounded">A4</span>
+                  <span className="text-black font-extrabold tracking-tight">₹{slot.price ? (slot.price / 100) : 100}</span>
+                </>
+              ) : (
+                <>
+                  <span className="text-black/35 line-through text-[8.5px] md:text-[9px] font-medium">₹59</span>
+                  <span className="text-black font-extrabold tracking-tight">₹{slot.price ? (slot.price / 100) : 39}</span>
+                </>
+              )}
             </div>
           </div>
           

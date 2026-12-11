@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { Sticker } from "@prisma/client";
-import { DEFAULT_STICKER_SIZE, normalizeStickerSize } from "@/lib/sticker-sizes";
+import { DEFAULT_STICKER_SIZE, getDefaultSizeForSticker, normalizeStickerSize } from "@/lib/sticker-sizes";
 
 export interface CartItem {
   sticker: Sticker;
@@ -36,7 +36,7 @@ export const useCartStore = create<CartState>()(
       discountAmount: 0,
 
       addItem: (sticker, customSize) => set((state) => {
-        const normalizedSize = normalizeStickerSize(customSize);
+        const normalizedSize = normalizeStickerSize(customSize ?? getDefaultSizeForSticker(sticker));
         const currentItems = state.items;
 
         const existing = currentItems.find(
@@ -57,7 +57,12 @@ export const useCartStore = create<CartState>()(
       }),
 
       removeItem: (stickerId, customSize) => set((state) => {
-        const normalizedSize = normalizeStickerSize(customSize);
+        const fallback = state.items.find((i) => i.sticker.id === stickerId);
+        const normalizedSize = customSize
+          ? normalizeStickerSize(customSize)
+          : fallback
+            ? normalizeStickerSize(fallback.customSize)
+            : DEFAULT_STICKER_SIZE;
         return {
           items: state.items.filter(
             (i) => !(i.sticker.id === stickerId && normalizeStickerSize(i.customSize) === normalizedSize)
@@ -66,7 +71,12 @@ export const useCartStore = create<CartState>()(
       }),
 
       updateQuantity: (stickerId, quantity, customSize) => set((state) => {
-        const normalizedSize = normalizeStickerSize(customSize);
+        const fallback = state.items.find((i) => i.sticker.id === stickerId);
+        const normalizedSize = customSize
+          ? normalizeStickerSize(customSize)
+          : fallback
+            ? normalizeStickerSize(fallback.customSize)
+            : DEFAULT_STICKER_SIZE;
         if (quantity <= 0) {
           return {
             items: state.items.filter(

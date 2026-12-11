@@ -1,7 +1,7 @@
 "use client";
 
 import { useCartStore } from "@/lib/store";
-import { getUnitPriceForSize, normalizeStickerSize, DEFAULT_STICKER_SIZE, formatRupees } from "@/lib/sticker-sizes";
+import { getUnitPriceForSize, isPosterItem, normalizeStickerSize, DEFAULT_STICKER_SIZE, formatRupees } from "@/lib/sticker-sizes";
 import { useState, useEffect } from "react";
 import Script from "next/script";
 import { useSession } from "next-auth/react";
@@ -60,7 +60,7 @@ export default function CheckoutPage() {
   const tierDiscountPercent = tier === "MARK" ? 0.15 : tier === "GRID" ? 0.10 : 0;
 
   const rawSubtotal = items.reduce(
-    (acc, item) => acc + getUnitPriceForSize(item.sticker.price, item.customSize) * item.quantity,
+    (acc, item) => acc + getUnitPriceForSize(item.sticker.price, item.customSize, isPosterItem(item.sticker)) * item.quantity,
     0
   );
   
@@ -81,7 +81,7 @@ export default function CheckoutPage() {
     (acc, item) =>
       acc +
       (normalizeStickerSize(item.customSize) === DEFAULT_STICKER_SIZE
-        ? getUnitPriceForSize(item.sticker.price, item.customSize) * item.quantity
+        ? getUnitPriceForSize(item.sticker.price, item.customSize, isPosterItem(item.sticker)) * item.quantity
         : 0),
     0
   );
@@ -375,7 +375,7 @@ export default function CheckoutPage() {
                     </div>
                     <div className="flex justify-between items-end">
                       <div className="text-xs text-white/50">QTY: {item.quantity}</div>
-                      <div className="text-sm">₹{formatRupees(getUnitPriceForSize(item.sticker.price, item.customSize))}</div>
+                      <div className="text-sm">₹{formatRupees(getUnitPriceForSize(item.sticker.price, item.customSize, isPosterItem(item.sticker)))}</div>
                     </div>
                   </div>
                 </div>

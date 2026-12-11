@@ -5,7 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { razorpay } from "@/lib/razorpay";
 import { prisma } from "@/lib/prisma";
 import { sendEmail } from "@/lib/email";
-import { getUnitPriceForSize, normalizeStickerSize, DEFAULT_STICKER_SIZE } from "@/lib/sticker-sizes";
+import { getDefaultSizeForSticker, getUnitPriceForSize, isPosterItem, normalizeStickerSize, DEFAULT_STICKER_SIZE } from "@/lib/sticker-sizes";
 import crypto from "crypto";
 
 export async function POST(req: Request) {
@@ -38,8 +38,8 @@ export async function POST(req: Request) {
       if (!sticker || !sticker.is_active || sticker.stock < item.quantity) {
         return new NextResponse(`Invalid item: ${item.id}`, { status: 400 });
       }
-      const itemSize = normalizeStickerSize(item.customSize);
-      const unitPrice = getUnitPriceForSize(sticker.price, itemSize);
+      const itemSize = normalizeStickerSize(item.customSize || getDefaultSizeForSticker(sticker));
+      const unitPrice = getUnitPriceForSize(sticker.price, itemSize, isPosterItem(sticker));
       subtotal += unitPrice * item.quantity;
       if (itemSize === DEFAULT_STICKER_SIZE) {
         standard5cmQty += item.quantity;

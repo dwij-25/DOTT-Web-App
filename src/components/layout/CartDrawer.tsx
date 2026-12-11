@@ -1,7 +1,7 @@
 "use client";
 
 import { useCartStore } from "@/lib/store";
-import { getUnitPriceForSize, normalizeStickerSize, formatRupees } from "@/lib/sticker-sizes";
+import { getUnitPriceForSize, isPosterItem, normalizeStickerSize, formatRupees } from "@/lib/sticker-sizes";
 import { motion, AnimatePresence } from "framer-motion";
 import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
@@ -27,7 +27,7 @@ export default function CartDrawer() {
   const router = useRouter();
 
   const rawSubtotal = items.reduce(
-    (acc, item) => acc + getUnitPriceForSize(item.sticker.price, item.customSize) * item.quantity,
+    (acc, item) => acc + getUnitPriceForSize(item.sticker.price, item.customSize, isPosterItem(item.sticker)) * item.quantity,
     0
   );
   const totalStickerCount = items.reduce((acc, item) => acc + item.quantity, 0);
@@ -95,7 +95,7 @@ export default function CartDrawer() {
                             </div>
                           </div>
                           <div className="flex justify-between items-center">
-                            <div className="text-xs font-bold">₹{formatRupees(getUnitPriceForSize(item.sticker.price, item.customSize))}</div>
+                            <div className="text-xs font-bold">₹{formatRupees(getUnitPriceForSize(item.sticker.price, item.customSize, isPosterItem(item.sticker)))}</div>
                             <div className="flex items-center gap-3 border border-[#1A1A1A] px-2 py-1">
                               <button onClick={() => updateQuantity(item.sticker.id, item.quantity - 1, item.customSize)} className="text-white/50 hover:text-white">-</button>
                               <span className="text-xs">{item.quantity}</span>

@@ -4,10 +4,11 @@ import { useState } from "react";
 import { Sticker } from "@prisma/client";
 import { useCartStore, useUIStore } from "@/lib/store";
 import {
-  DEFAULT_STICKER_SIZE,
   STICKER_SIZE_OPTIONS,
+  getDefaultSizeForSticker,
   getStickerSizeOption,
   getUnitPriceForSize,
+  isPosterItem,
   normalizeStickerSize,
   formatRupees,
 } from "@/lib/sticker-sizes";
@@ -39,7 +40,8 @@ export default function StickerDetailClient({
   const updateQuantity = useCartStore((state) => state.updateQuantity);
   const isOutOfStock = sticker.stock === 0;
 
-  const [selectedSize, setSelectedSize] = useState<string>(DEFAULT_STICKER_SIZE);
+  const isPoster = isPosterItem(sticker);
+  const [selectedSize, setSelectedSize] = useState<string>(() => getDefaultSizeForSticker(sticker));
   const selectedSizeObj = getStickerSizeOption(selectedSize);
 
   const currentCartItem = items.find(
@@ -47,10 +49,10 @@ export default function StickerDetailClient({
   );
   const currentQty = currentCartItem ? currentCartItem.quantity : 0;
 
-  const basePricePaise = sticker.price || 3900;
-  const activeUnitPricePaise = getUnitPriceForSize(basePricePaise, selectedSize);
+  const basePricePaise = sticker.price || (isPoster ? 10000 : 3900);
+  const activeUnitPricePaise = getUnitPriceForSize(basePricePaise, selectedSize, isPoster);
   const priceInRs = activeUnitPricePaise / 100;
-  const basePriceInRs = basePricePaise / 100;
+  const basePriceInRs = isPoster ? 39 : basePricePaise / 100;
   const freeShippingThreshold = 350;
   const minStickersForFreeShipping = Math.max(1, Math.ceil(freeShippingThreshold / basePriceInRs));
 
@@ -58,7 +60,7 @@ export default function StickerDetailClient({
     const sizeToUse =
       itemToModify.id === sticker.id
         ? (customSizeOverride || selectedSize)
-        : DEFAULT_STICKER_SIZE;
+        : getDefaultSizeForSticker(itemToModify);
     addItem(itemToModify, sizeToUse);
     const existing = items.find(
       (i) => i.sticker.id === itemToModify.id && normalizeStickerSize(i.customSize) === normalizeStickerSize(sizeToUse)
@@ -72,7 +74,7 @@ export default function StickerDetailClient({
     const sizeToUse =
       itemToModify.id === sticker.id
         ? (customSizeOverride || selectedSize)
-        : DEFAULT_STICKER_SIZE;
+        : getDefaultSizeForSticker(itemToModify);
     const existing = items.find(
       (i) => i.sticker.id === itemToModify.id && normalizeStickerSize(i.customSize) === normalizeStickerSize(sizeToUse)
     );
@@ -159,7 +161,7 @@ export default function StickerDetailClient({
           <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
             {STICKER_SIZE_OPTIONS.map((opt) => {
               const isSelected = selectedSize === opt.id;
-              const optPricePaise = getUnitPriceForSize(basePricePaise, opt.id);
+              const optPricePaise = getUnitPriceForSize(basePricePaise, opt.id, isPoster);
               return (
                 <button
                   key={opt.id}
@@ -376,7 +378,7 @@ export default function StickerDetailClient({
                   <span className="font-display font-bold text-sm text-white">₹{rec.price / 100}</span>
                   {(() => {
                     const recItem = items.find(
-                      (i) => i.sticker.id === rec.id && normalizeStickerSize(i.customSize) === DEFAULT_STICKER_SIZE
+                      (i) => i.sticker.id === rec.id && normalizeStickerSize(i.customSize) === getDefaultSizeForSticker(rec)
                     );
                     const recQty = recItem ? recItem.quantity : 0;
                     
