@@ -836,11 +836,11 @@ function VaultCard({ slot }: { slot: any }) {
               {isPosterItem(slot) ? (
                 <>
                   <span className="bg-black text-[#b4ff39] text-[8px] font-mono font-bold px-1 py-0.5 rounded">A4</span>
-                  <span className="text-black font-extrabold tracking-tight">₹{slot.price ? (slot.price / 100) : 100}</span>
+                  <span className="text-black font-extrabold tracking-tight">₹{slot.price ? (slot.price / 100) : 99}</span>
                 </>
               ) : (
                 <>
-                  <span className="text-black/35 line-through text-[8.5px] md:text-[9px] font-medium">₹39</span>
+                  <span className="text-black/35 line-through text-[8.5px] md:text-[9px] font-medium">₹79</span>
                   <span className="text-black font-extrabold tracking-tight">₹{slot.price ? (slot.price / 100) : 29}</span>
                 </>
               )}
@@ -1004,11 +1004,11 @@ function StampCard({ slot }: { slot: any }) {
               {isPosterItem(slot) ? (
                 <>
                   <span className="bg-black text-[#b4ff39] text-[8px] font-mono font-bold px-1 py-0.5 rounded">A4</span>
-                  <span className="text-black font-extrabold tracking-tight">₹{slot.price ? (slot.price / 100) : 100}</span>
+                  <span className="text-black font-extrabold tracking-tight">₹{slot.price ? (slot.price / 100) : 99}</span>
                 </>
               ) : (
                 <>
-                  <span className="text-black/35 line-through text-[8.5px] md:text-[9px] font-medium">₹39</span>
+                  <span className="text-black/35 line-through text-[8.5px] md:text-[9px] font-medium">₹79</span>
                   <span className="text-black font-extrabold tracking-tight">₹{slot.price ? (slot.price / 100) : 29}</span>
                 </>
               )}

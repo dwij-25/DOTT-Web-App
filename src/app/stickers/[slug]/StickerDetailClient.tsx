@@ -49,7 +49,7 @@ export default function StickerDetailClient({
   );
   const currentQty = currentCartItem ? currentCartItem.quantity : 0;
 
-  const basePricePaise = sticker.price || (isPoster ? 10000 : 2900);
+  const basePricePaise = sticker.price || (isPoster ? 9900 : 2900);
   const activeUnitPricePaise = getUnitPriceForSize(basePricePaise, selectedSize, isPoster);
   const priceInRs = activeUnitPricePaise / 100;
   const basePriceInRs = isPoster ? 29 : basePricePaise / 100;
