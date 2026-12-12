@@ -10,6 +10,12 @@ import { classifyOrderItem, summarizeOrderCategories } from "@/lib/order-item-ty
 export default function AdminTabs({ stats, orders, stickers, users, settings = {} }: any) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState("DASHBOARD");
+  const PAID_ORDER_STATUSES = ["COMPLETED", "SHIPPED", "DELIVERED"];
+  const STATUS_PRIORITY: Record<string, number> = {
+    COMPLETED: 0,
+    SHIPPED: 1,
+    DELIVERED: 2,
+  };
 
   // Pagination states
   const [ordersPage, setOrdersPage] = useState(1);
@@ -21,6 +27,7 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
   const [filterDate, setFilterDate] = useState<string>("");
   const [filterMonth, setFilterMonth] = useState<string>("");
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
+  const [showFailedSection, setShowFailedSection] = useState<boolean>(false);
 
   const toggleOrderExpand = (orderId: string) => {
     setExpandedOrderId(prev => prev === orderId ? null : orderId);
@@ -38,15 +45,41 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
     return formatter.format(d);
   };
 
-  const filteredOrders = useMemo(() => {
+  // Priority Completed Orders (successfully paid: COMPLETED -> SHIPPED -> DELIVERED)
+  const completedOrders = useMemo(() => {
+    return orders
+      .filter((o: any) => PAID_ORDER_STATUSES.includes(o.payment_status))
+      .sort((a: any, b: any) => {
+        const pDiff = (STATUS_PRIORITY[a.payment_status] ?? 9) - (STATUS_PRIORITY[b.payment_status] ?? 9);
+        if (pDiff !== 0) return pDiff;
+        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      });
+  }, [orders]);
+
+  // Failed / Abandoned / Incomplete gateway transactions (excluded from order totals & all analytics)
+  const failedGatewayOrders = useMemo(() => {
+    return orders.filter((o: any) => !PAID_ORDER_STATUSES.includes(o.payment_status));
+  }, [orders]);
+
+  const applyOrderDateFilter = (list: any[]) => {
     if (orderFilterType === "DATE" && filterDate) {
-      return orders.filter((o: any) => getOrderDateKey(o.created_at) === filterDate);
+      return list.filter((o: any) => getOrderDateKey(o.created_at) === filterDate);
     }
     if (orderFilterType === "MONTH" && filterMonth) {
-      return orders.filter((o: any) => getOrderDateKey(o.created_at).startsWith(filterMonth));
+      return list.filter((o: any) => getOrderDateKey(o.created_at).startsWith(filterMonth));
     }
-    return orders;
-  }, [orders, orderFilterType, filterDate, filterMonth]);
+    return list;
+  };
+
+  const filteredOrders = useMemo(
+    () => applyOrderDateFilter(completedOrders),
+    [completedOrders, orderFilterType, filterDate, filterMonth]
+  );
+
+  const filteredFailedOrders = useMemo(
+    () => applyOrderDateFilter(failedGatewayOrders),
+    [failedGatewayOrders, orderFilterType, filterDate, filterMonth]
+  );
 
   const paginatedOrders = filteredOrders.slice((ordersPage - 1) * itemsPerPage, ordersPage * itemsPerPage);
   const paginatedUsers = users.slice((usersPage - 1) * itemsPerPage, usersPage * itemsPerPage);
@@ -226,10 +259,15 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
     return acc;
   }, {});
 
-  const revenueByDay = orders.reduce((acc: any, order: any) => {
-    if (!canGenerateInvoice(order.payment_status)) return acc;
+  const revenueByDay = completedOrders.reduce((acc: any, order: any) => {
     const date = new Date(order.created_at).toLocaleDateString();
     acc[date] = (acc[date] || 0) + (order.total / 100);
+    return acc;
+  }, {});
+
+  const completedOrdersByDay = completedOrders.reduce((acc: any, order: any) => {
+    const date = new Date(order.created_at).toLocaleDateString();
+    acc[date] = (acc[date] || 0) + 1;
     return acc;
   }, {});
 
@@ -335,11 +373,11 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
           {activeTab === "DASHBOARD" && (
             <motion.div key="dash" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <div className="bg-[#111] border border-white/10 p-6">
-                <div className="text-xs text-white/50 tracking-widest mb-2">TOTAL ORDERS</div>
-                <div className="text-3xl font-bold">{stats.totalOrders}</div>
+                <div className="text-xs text-white/50 tracking-widest mb-2">COMPLETED ORDERS</div>
+                <div className="text-3xl font-bold">{completedOrders.length}</div>
               </div>
               <div className="bg-[#111] border border-white/10 p-6">
-                <div className="text-xs text-white/50 tracking-widest mb-2">REVENUE</div>
+                <div className="text-xs text-white/50 tracking-widest mb-2">REVENUE (PAID ONLY)</div>
                 <div className="text-3xl font-bold font-body">₹{(stats.totalRevenue / 100).toFixed(2)}</div>
               </div>
               <div className="bg-[#111] border border-white/10 p-6">
@@ -380,7 +418,7 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
                   </div>
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-white/50 mb-4">REVENUE PER DAY</h3>
+                  <h3 className="text-sm font-bold text-white/50 mb-4">REVENUE PER DAY (COMPLETED ONLY)</h3>
                   <div className="flex flex-col gap-2">
                     {Object.entries(revenueByDay).map(([date, rev]: any) => (
                       <div key={date} className="flex items-center gap-4 text-sm">
@@ -389,6 +427,20 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
                           <div className="absolute top-0 left-0 h-full bg-[#b4ff39] transition-all" style={{ width: `${Math.min((rev / 10000) * 100, 100)}%` }} />
                         </div>
                         <div className="w-16 text-right font-bold text-[#b4ff39]">₹{rev}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div className="lg:col-span-2">
+                  <h3 className="text-sm font-bold text-white/50 mb-4">COMPLETED ORDERS PER DAY</h3>
+                  <div className="flex flex-col gap-2">
+                    {Object.entries(completedOrdersByDay).map(([date, count]: any) => (
+                      <div key={date} className="flex items-center gap-4 text-sm">
+                        <div className="w-24 text-white/50">{date}</div>
+                        <div className="flex-1 bg-white/10 h-6 relative">
+                          <div className="absolute top-0 left-0 h-full bg-green-400 transition-all" style={{ width: `${Math.min((count / 20) * 100, 100)}%` }} />
+                        </div>
+                        <div className="w-8 text-right font-bold text-green-400">{count}</div>
                       </div>
                     ))}
                   </div>
@@ -468,9 +520,14 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
               <div className="flex flex-col gap-4 pb-6 border-b border-white/10">
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                   <div>
-                    <h2 className="text-lg font-bold tracking-widest text-white">ORDER MANAGEMENT</h2>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-lg font-bold tracking-widest text-white">PRIORITY COMPLETE ORDERS</h2>
+                      <span className="bg-[#b4ff39]/15 border border-[#b4ff39]/40 text-[#b4ff39] text-[10px] font-mono font-bold px-2 py-0.5 rounded uppercase">
+                        PAID ONLY
+                      </span>
+                    </div>
                     <div className="text-xs text-white/50 font-mono mt-0.5">
-                      Showing {filteredOrders.length} {filteredOrders.length === 1 ? "order" : "orders"}
+                      Showing {filteredOrders.length} completed {filteredOrders.length === 1 ? "order" : "orders"} (failed &amp; pending gateway attempts excluded from orders &amp; analytics)
                     </div>
                   </div>
 
@@ -1061,6 +1118,71 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
                 >
                   NEXT
                 </button>
+              </div>
+
+              {/* Bottom-most Section: Failed / Incomplete Gateway Attempts (Excluded from Orders & Analytics) */}
+              <div className="mt-12 pt-8 border-t border-red-500/20">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-sm font-bold tracking-widest text-red-400 uppercase font-mono">
+                        FAILED / GATEWAY ABANDONED ATTEMPTS ({filteredFailedOrders.length})
+                      </h3>
+                      <span className="text-[9px] font-mono px-2 py-0.5 rounded bg-red-500/10 border border-red-500/30 text-red-300 uppercase">
+                        EXCLUDED FROM ORDERS &amp; ANALYTICS
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-white/40 font-mono mt-1">
+                      Payment gateway failures or abandoned checkouts kept separately for reference only. Not counted in order totals, revenue, CSV export, or analytics.
+                    </p>
+                  </div>
+                  {filteredFailedOrders.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowFailedSection(prev => !prev)}
+                      className="text-[11px] font-mono font-bold px-3 py-1.5 border border-red-500/30 text-red-300 hover:bg-red-500/10 rounded transition-colors cursor-pointer shrink-0"
+                    >
+                      {showFailedSection ? "HIDE ATTEMPTS ▲" : `VIEW ATTEMPTS (${filteredFailedOrders.length}) ▼`}
+                    </button>
+                  )}
+                </div>
+
+                {filteredFailedOrders.length === 0 ? (
+                  <div className="border border-white/10 bg-[#0A0A0A] p-4 rounded text-xs font-mono text-white/35">
+                    No failed or abandoned gateway transactions recorded.
+                  </div>
+                ) : showFailedSection ? (
+                  <div className="border border-red-500/20 bg-[#0A0A0A] rounded-lg overflow-hidden">
+                    <div className="divide-y divide-white/10">
+                      {filteredFailedOrders.map((order: any) => {
+                        const addr = typeof order.delivery_address === 'string'
+                          ? (() => { try { return JSON.parse(order.delivery_address); } catch { return {}; } })()
+                          : (order.delivery_address || {});
+                        const customerName = addr.billerName || order.user?.name || "Customer";
+                        return (
+                          <div key={order.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-mono opacity-80">
+                            <div>
+                              <div className="flex items-center gap-2 mb-1">
+                                <span className="font-bold text-white/80">{order.order_number}</span>
+                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${getStatusBadge(order.payment_status)}`}>
+                                  {order.payment_status}
+                                </span>
+                              </div>
+                              <div className="text-white/60">{customerName} · {order.user?.email || "N/A"}</div>
+                              <div className="text-[10px] text-white/40 mt-0.5">{formatOrderDate(order.created_at)}</div>
+                            </div>
+                            <div className="flex items-center gap-3">
+                              <span className="text-white/50 line-through">₹{order.total / 100}</span>
+                              <span className="text-[10px] text-red-400 border border-red-500/20 bg-red-500/10 px-2.5 py-1 rounded">
+                                NO INVOICE · NOT COUNTED
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : null}
               </div>
             </motion.div>
           )}
