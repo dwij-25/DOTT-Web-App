@@ -2,6 +2,8 @@ import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
+import { classifyOrderItem } from "@/lib/order-item-type";
+import { formatInvoiceAddress } from "@/lib/invoice";
 
 export default async function InvoicePage(props: { params: Promise<{ order_number: string }> }) {
   const params = await props.params;
@@ -92,11 +94,7 @@ export default async function InvoicePage(props: { params: Promise<{ order_numbe
         <div>
           <div className="text-xs font-bold tracking-widest mb-2 border-b border-gray-300 pb-1">SHIPPED TO</div>
           <div className="text-xs leading-relaxed whitespace-pre-wrap">
-            {order.delivery_address ? (
-              typeof order.delivery_address === 'string' 
-                ? order.delivery_address 
-                : `${(order.delivery_address as any).houseFlat}, ${(order.delivery_address as any).streetArea}, ${(order.delivery_address as any).city}, ${(order.delivery_address as any).state}, ${(order.delivery_address as any).country} - ${(order.delivery_address as any).pincode}`
-            ) : "Address not provided."}
+            {formatInvoiceAddress(order.delivery_address)}
           </div>
         </div>
       </div>
@@ -110,17 +108,47 @@ export default async function InvoicePage(props: { params: Promise<{ order_numbe
           <div className="col-span-2 text-right">TOTAL</div>
         </div>
         
-        {order.items.map((item, index) => (
-          <div key={item.id} className="grid grid-cols-12 gap-4 border-b border-gray-200 py-4 text-sm items-center">
-            <div className="col-span-1 text-gray-400">{index + 1}</div>
-            <div className="col-span-7 font-bold">
-              {item.sticker.name}
-              {item.size ? <span className="text-xs font-normal text-gray-500 ml-2">({item.size})</span> : null}
+        {order.items.map((item, index) => {
+          const { label } = classifyOrderItem(item);
+          const badgeClass =
+            label === "POSTER"
+              ? "bg-[#b4ff39] text-black border border-black/20"
+              : label === "STAMP"
+                ? "bg-[#A855F7] text-white"
+                : "bg-gray-100 text-gray-700 border border-gray-300";
+
+          return (
+            <div key={item.id} className="grid grid-cols-12 gap-4 border-b border-gray-200 py-3.5 text-sm items-center">
+              <div className="col-span-1 text-gray-400">{index + 1}</div>
+              <div className="col-span-7 flex items-center gap-3.5 min-w-0">
+                <div className="w-12 h-12 shrink-0 border border-gray-300 bg-[#111] rounded flex items-center justify-center p-1 overflow-hidden">
+                  {item.sticker?.image_url ? (
+                    <img
+                      src={item.sticker.image_url}
+                      alt={item.sticker.name}
+                      className="w-full h-full object-contain"
+                    />
+                  ) : (
+                    <span className="text-[9px] text-gray-400">IMG</span>
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <div className="font-bold text-black leading-snug break-words">
+                    {item.sticker.name}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                    <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded tracking-wider uppercase ${badgeClass}`}>
+                      {label}
+                    </span>
+                    {item.size ? <span className="text-[11px] font-normal text-gray-500">({item.size})</span> : null}
+                  </div>
+                </div>
+              </div>
+              <div className="col-span-2 text-center">{item.quantity}</div>
+              <div className="col-span-2 text-right font-bold">₹{(item.price * item.quantity / 100).toFixed(2)}</div>
             </div>
-            <div className="col-span-2 text-center">{item.quantity}</div>
-            <div className="col-span-2 text-right">₹{(item.price * item.quantity / 100).toFixed(2)}</div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* Totals */}

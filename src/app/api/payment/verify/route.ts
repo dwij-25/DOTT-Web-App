@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { sendEmail } from "@/lib/email";
+import { buildInvoiceEmailHtml, generateInvoicePdfBuffer } from "@/lib/invoice";
 import crypto from "crypto";
 
 export async function POST(req: Request) {
@@ -92,68 +93,38 @@ export async function POST(req: Request) {
         });
       }
 
-      // Build HTML Invoice
-      const itemsHtml = order.items.map((item: any) => `
-        <tr>
-          <td style="padding: 10px; border-bottom: 1px solid #eee;">${item.sticker.name}${item.size ? ` (${item.size})` : ""}</td>
-          <td style="padding: 10px; border-bottom: 1px solid #eee; text-align: center;">${item.quantity}</td>
-          <td style="padding: 10px; border-bottom: 1px solid #eee; text-align: right;">₹${(item.price * item.quantity / 100).toFixed(2)}</td>
-        </tr>
-      `).join("");
-
-      const invoiceHtml = `
-        <div style="font-family: monospace; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #000;">
-          <h1 style="margin: 0; font-size: 24px; font-weight: bold;">DOTT.</h1>
-          <p style="margin: 0 0 20px 0; font-size: 12px; color: #666;">Make Your Mark.</p>
-          
-          <div style="margin-bottom: 20px;">
-            <strong>TAX INVOICE #${order.order_number}</strong><br/>
-            Date: ${new Date(order.created_at).toLocaleDateString()}<br/>
-            Billed To: ${(order.delivery_address as any)?.billerName || user.name} (${user.email})<br/>
-            Mobile: ${(order.delivery_address as any)?.billerMobile || "N/A"}<br/>
-            Shipped To: ${typeof order.delivery_address === 'string' ? order.delivery_address : order.delivery_address ? `${(order.delivery_address as any).houseFlat}, ${(order.delivery_address as any).streetArea}, ${(order.delivery_address as any).city}, ${(order.delivery_address as any).state}, ${(order.delivery_address as any).country} - ${(order.delivery_address as any).pincode}` : "N/A"}<br/>
-            Transaction ID: ${order.razorpay_payment_id || "N/A"}
-          </div>
-
-          <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
-            <thead>
-              <tr>
-                <th style="padding: 10px; border-bottom: 2px solid #000; text-align: left;">ITEM</th>
-                <th style="padding: 10px; border-bottom: 2px solid #000; text-align: center;">QTY</th>
-                <th style="padding: 10px; border-bottom: 2px solid #000; text-align: right;">TOTAL</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${itemsHtml}
-            </tbody>
-          </table>
-
-          <div style="text-align: right; margin-bottom: 20px;">
-            <p>Subtotal: ₹${(order.subtotal / 100).toFixed(2)}</p>
-            ${order.discount_amount > 0 ? `<p style="color: green;">Discount: -₹${(order.discount_amount / 100).toFixed(2)}</p>` : ""}
-            <p>Delivery: ${order.delivery_charge === 0 ? "FREE" : `₹${(order.delivery_charge / 100).toFixed(2)}`}</p>
-            <h3 style="margin: 10px 0; border-top: 2px solid #000; padding-top: 10px;">TOTAL: ₹${(order.total / 100).toFixed(2)}</h3>
-          </div>
-
-          <div style="font-size: 12px; color: #666; text-align: center; border-top: 1px solid #eee; padding-top: 20px;">
-            Thank you for securing a drop with DOTT.<br/>
-            If you have any questions, contact dottdrop@gmail.com
-          </div>
-        </div>
-      `;
+      // Build HTML Invoice + PDF Attachment
+      const invoiceHtml = buildInvoiceEmailHtml(order);
+      let pdfAttachments:
+        | Array<{ filename: string; content: Buffer; contentType: string }>
+        | undefined;
+      try {
+        const pdfBuffer = await generateInvoicePdfBuffer(order);
+        pdfAttachments = [
+          {
+            filename: `DOTT_Invoice_${order.order_number}.pdf`,
+            content: pdfBuffer,
+            contentType: "application/pdf",
+          },
+        ];
+      } catch (pdfErr) {
+        console.error("Failed to generate invoice PDF:", pdfErr);
+      }
 
       // Send to User
       await sendEmail(
         user.email,
         `DOTT. — Invoice for Order #${order.order_number}`,
-        invoiceHtml
+        invoiceHtml,
+        pdfAttachments
       );
 
       // Send to Admin
       await sendEmail(
         "dottdrop@gmail.com",
         `[ADMIN] New Order: #${order.order_number}`,
-        invoiceHtml
+        invoiceHtml,
+        pdfAttachments
       );
 
       return NextResponse.json({ success: true, order_number: order.order_number });

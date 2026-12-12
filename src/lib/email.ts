@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import type Mail from "nodemailer/lib/mailer";
 
 export function getTransporter() {
   const host = process.env.SMTP_HOST || "smtp.gmail.com";
@@ -36,7 +37,12 @@ export const verifySmtp = async (): Promise<{ ok: boolean; message: string }> =>
   }
 };
 
-export const sendEmail = async (to: string, subject: string, html: string) => {
+export const sendEmail = async (
+  to: string,
+  subject: string,
+  html: string,
+  attachments?: Mail.Attachment[]
+) => {
   try {
     const pass = process.env.SMTP_PASS;
     if (!pass || pass === "your-16-digit-app-password-here") {
@@ -51,6 +57,7 @@ export const sendEmail = async (to: string, subject: string, html: string) => {
       to,
       subject,
       html,
+      ...(attachments && attachments.length > 0 ? { attachments } : {}),
     });
     console.log("Message sent to %s: %s", to, info.messageId);
     return true;

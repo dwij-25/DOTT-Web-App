@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { razorpay } from "@/lib/razorpay";
 import { prisma } from "@/lib/prisma";
 import { sendEmail } from "@/lib/email";
+import { buildInvoiceEmailHtml, generateInvoicePdfBuffer } from "@/lib/invoice";
 import { getDefaultSizeForSticker, getUnitPriceForSize, isPosterItem, normalizeStickerSize, DEFAULT_STICKER_SIZE } from "@/lib/sticker-sizes";
 import crypto from "crypto";
 
@@ -194,58 +195,35 @@ export async function POST(req: Request) {
         });
       }
 
-      const orderUser = newOrder.user;
-      const itemsHtml = newOrder.items.map((item: any) => `
-        <tr>
-          <td style="padding: 10px; border-bottom: 1px solid #eee;">${item.sticker.name}</td>
-          <td style="padding: 10px; border-bottom: 1px solid #eee; text-align: center;">${item.quantity}</td>
-          <td style="padding: 10px; border-bottom: 1px solid #eee; text-align: right;">₹0.00</td>
-        </tr>
-      `).join("");
+      const invoiceHtml = buildInvoiceEmailHtml(newOrder);
+      let pdfAttachments:
+        | Array<{ filename: string; content: Buffer; contentType: string }>
+        | undefined;
+      try {
+        const pdfBuffer = await generateInvoicePdfBuffer(newOrder);
+        pdfAttachments = [
+          {
+            filename: `DOTT_Invoice_${newOrder.order_number}.pdf`,
+            content: pdfBuffer,
+            contentType: "application/pdf",
+          },
+        ];
+      } catch (pdfErr) {
+        console.error("Failed to generate free order invoice PDF:", pdfErr);
+      }
 
-      const invoiceHtml = `
-        <div style="font-family: monospace; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #000;">
-          <h1 style="margin: 0; font-size: 24px; font-weight: bold;">DOTT.</h1>
-          <p style="margin: 0 0 20px 0; font-size: 12px; color: #666;">Make Your Mark.</p>
-          
-          <div style="margin-bottom: 20px;">
-            <strong>TAX INVOICE #${newOrder.order_number}</strong><br/>
-            Date: ${new Date(newOrder.created_at).toLocaleDateString()}<br/>
-            Billed To: ${(newOrder.delivery_address as any)?.billerName || orderUser.name} (${orderUser.email})<br/>
-            Mobile: ${(newOrder.delivery_address as any)?.billerMobile || "N/A"}<br/>
-            Shipped To: ${typeof newOrder.delivery_address === 'string' ? newOrder.delivery_address : newOrder.delivery_address ? `${(newOrder.delivery_address as any).houseFlat}, ${(newOrder.delivery_address as any).streetArea}, ${(newOrder.delivery_address as any).city}, ${(newOrder.delivery_address as any).state}, ${(newOrder.delivery_address as any).country} - ${(newOrder.delivery_address as any).pincode}` : "N/A"}<br/>
-            Transaction ID: ${newOrder.razorpay_order_id}
-          </div>
-
-          <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
-            <thead>
-              <tr>
-                <th style="padding: 10px; border-bottom: 2px solid #000; text-align: left;">ITEM</th>
-                <th style="padding: 10px; border-bottom: 2px solid #000; text-align: center;">QTY</th>
-                <th style="padding: 10px; border-bottom: 2px solid #000; text-align: right;">TOTAL</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${itemsHtml}
-            </tbody>
-          </table>
-
-          <div style="text-align: right; margin-bottom: 20px;">
-            <p>Subtotal: ₹${(newOrder.subtotal / 100).toFixed(2)}</p>
-            ${newOrder.discount_amount > 0 ? `<p style="color: green;">Discount: -₹${(newOrder.discount_amount / 100).toFixed(2)}</p>` : ""}
-            <p>Delivery: FREE</p>
-            <h3 style="margin: 10px 0; border-top: 2px solid #000; padding-top: 10px;">TOTAL: ₹0.00</h3>
-          </div>
-
-          <div style="font-size: 12px; color: #666; text-align: center; border-top: 1px solid #eee; padding-top: 20px;">
-            Thank you for securing a drop with DOTT.<br/>
-            If you have any questions, contact dottdrop@gmail.com
-          </div>
-        </div>
-      `;
-
-      await sendEmail(user.email, `DOTT. — Invoice for Order #${newOrder.order_number}`, invoiceHtml);
-      await sendEmail("dottdrop@gmail.com", `[ADMIN] New FREE Order: #${newOrder.order_number}`, invoiceHtml);
+      await sendEmail(
+        user.email,
+        `DOTT. — Invoice for Order #${newOrder.order_number}`,
+        invoiceHtml,
+        pdfAttachments
+      );
+      await sendEmail(
+        "dottdrop@gmail.com",
+        `[ADMIN] New FREE Order: #${newOrder.order_number}`,
+        invoiceHtml,
+        pdfAttachments
+      );
 
       return NextResponse.json({
         is_free: true,
