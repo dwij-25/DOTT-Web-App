@@ -27,11 +27,6 @@ export default function ReturnsPage() {
                 <h3 className="font-bold text-[#b4ff39] mb-2 tracking-widest text-sm">✦ DAMAGED IN TRANSIT</h3>
                 <p>Arrived bent, cracked, or destroyed by the courier. Send us a photo within 48 hours of delivery. We'll send a fresh one, free.</p>
               </div>
-
-              <div>
-                <h3 className="font-bold text-[#b4ff39] mb-2 tracking-widest text-sm">✦ DEFECTIVE STICKER</h3>
-                <p>If your sticker peels off within 30 days of application under normal usage conditions, please contact us with your order number and a photograph of the issue. We’ll review the claim and arrange a replacement if the defect is confirmed.</p>
-              </div>
             </div>
           </section>
 
