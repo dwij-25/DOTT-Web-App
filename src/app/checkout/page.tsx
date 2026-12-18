@@ -64,9 +64,9 @@ export default function CheckoutPage() {
     0
   );
   
-  // Delivery pricing: Ahmedabad = Rs 40 (4000 paise), Outside Ahmedabad = Rs 80 (8000 paise)
+  // Delivery pricing: Ahmedabad = Rs 50 (5000 paise), Outside Ahmedabad = Rs 80 (8000 paise)
   const isAhmedabad = cityName?.trim().toLowerCase() === "ahmedabad";
-  const standardDelivery = isAhmedabad ? 4000 : 8000;
+  const standardDelivery = isAhmedabad ? 5000 : 8000;
 
   let baseDiscount = Math.round(rawSubtotal * tierDiscountPercent);
   let finalSubtotal = rawSubtotal - baseDiscount;

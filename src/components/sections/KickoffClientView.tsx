@@ -99,7 +99,7 @@ export default function KickoffClientView({ stickers }: { stickers: Sticker[] })
                 );
                 const qty = cartItem ? cartItem.quantity : 0;
                 const isOutOfStock = sticker.stock === 0;
-                const pricePaise = sticker.price || 2900;
+                const pricePaise = sticker.price || 2500;
 
                 return (
                   <div

@@ -262,7 +262,7 @@ export default function HeroSection() {
           >
             {[...Array(4)].map((_, i) => (
               <span key={i} className="pr-4">
-                @DOTT.DROP · 350+ STICKERS · ₹29 EACH · FREE DELIVERY ₹350+ · MARK QUIET ECHO LOUD · SIGNALS NOT STICKERS ·&nbsp;
+                @DOTT.DROP · 350+ STICKERS · ₹25 EACH · FREE DELIVERY ₹350+ · MARK QUIET ECHO LOUD · SIGNALS NOT STICKERS ·&nbsp;
               </span>
             ))}
           </motion.div>

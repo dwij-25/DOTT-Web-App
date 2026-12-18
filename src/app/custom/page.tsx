@@ -41,6 +41,11 @@ export default function CustomStickersPage() {
           >
             Your identity. Your design. Whether you want custom text in our curated fonts or have your own artwork you want to stick everywhere, submit your request below.
           </motion.p>
+          <div className="mt-5 inline-flex items-center gap-3 border border-[#b4ff39]/50 bg-[#b4ff39]/10 px-4 py-2 rounded font-mono text-xs tracking-widest">
+            <span className="text-[#b4ff39] font-extrabold">₹29 / CUSTOM STICKER</span>
+            <span className="text-white/40">·</span>
+            <span className="text-white/75">INDIVIDUAL CUSTOM PRICING</span>
+          </div>
         </div>
 
         {/* Options Grid */}
@@ -54,7 +59,10 @@ export default function CustomStickersPage() {
             className="border border-white/20 bg-[#0D0D0D] p-8 flex flex-col justify-between group hover:border-[#b4ff39]/50 transition-colors"
           >
             <div>
-              <div className="text-[#b4ff39] font-pixel text-xs tracking-[0.2em] mb-4">/// OPTION 01</div>
+              <div className="flex items-center justify-between gap-2 mb-4">
+                <div className="text-[#b4ff39] font-pixel text-xs tracking-[0.2em]">/// OPTION 01</div>
+                <span className="bg-white/10 border border-white/20 text-white font-mono font-bold text-[11px] px-2.5 py-1 rounded">₹29 / STICKER</span>
+              </div>
               <h2 className="font-display font-black text-2xl md:text-3xl uppercase mb-4 group-hover:text-[#b4ff39] transition-colors break-words">TEXT IDENTITY</h2>
               <p className="text-white/50 text-sm mb-8 leading-relaxed">
                 Choose from our brutalist fonts, write your name, handle, or favorite quote. Perfect for laptops, cases, and gear.
@@ -82,7 +90,10 @@ export default function CustomStickersPage() {
             <div className="absolute inset-0 opacity-[0.03] pointer-events-none bg-[url('https://grainy-gradients.vercel.app/noise.svg')]" />
             
             <div className="relative z-10">
-              <div className="text-[#b4ff39] font-pixel text-xs tracking-[0.2em] mb-4">/// OPTION 02</div>
+              <div className="flex items-center justify-between gap-2 mb-4">
+                <div className="text-[#b4ff39] font-pixel text-xs tracking-[0.2em]">/// OPTION 02</div>
+                <span className="bg-[#b4ff39]/15 border border-[#b4ff39]/40 text-[#b4ff39] font-mono font-bold text-[11px] px-2.5 py-1 rounded">₹29 / STICKER</span>
+              </div>
               <h2 className="font-display font-black text-2xl md:text-3xl uppercase mb-4 group-hover:text-[#b4ff39] transition-colors break-words">YOUR ARTWORK</h2>
               <p className="text-white/50 text-sm mb-8 leading-relaxed">
                 Upload your own logo, illustration, or design. We will print it with our premium gloss or matte finish and ship it to you.

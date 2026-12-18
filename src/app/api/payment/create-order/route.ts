@@ -6,6 +6,7 @@ import { razorpay } from "@/lib/razorpay";
 import { prisma } from "@/lib/prisma";
 import { sendEmail } from "@/lib/email";
 import { buildInvoiceEmailHtml, generateInvoicePdfBuffer } from "@/lib/invoice";
+import { appendOrderToGoogleSheet } from "@/lib/google-sheets";
 import { getDefaultSizeForSticker, getUnitPriceForSize, isPosterItem, normalizeStickerSize, DEFAULT_STICKER_SIZE } from "@/lib/sticker-sizes";
 import crypto from "crypto";
 
@@ -102,10 +103,10 @@ export async function POST(req: Request) {
       }
     }
 
-    // Delivery pricing: Ahmedabad = Rs 40 (4000 paise), Outside Ahmedabad = Rs 80 (8000 paise)
+    // Delivery pricing: Ahmedabad = Rs 50 (5000 paise), Outside Ahmedabad = Rs 80 (8000 paise)
     const destCity = (deliveryAddress?.city || deliveryAddress?.cityName || "") as string;
     const isAhmedabad = destCity?.trim().toLowerCase() === "ahmedabad";
-    const standardDelivery = isAhmedabad ? 4000 : 8000;
+    const standardDelivery = isAhmedabad ? 5000 : 8000;
 
     let total = 0;
     let deliveryCharge = 0;
@@ -223,6 +224,11 @@ export async function POST(req: Request) {
         `[ADMIN] New FREE Order: #${newOrder.order_number}`,
         invoiceHtml,
         pdfAttachments
+      );
+
+      // Sync completed free order to Google Sheet ledger
+      await appendOrderToGoogleSheet(newOrder).catch((err) =>
+        console.error("Sheet sync warning:", err)
       );
 
       return NextResponse.json({

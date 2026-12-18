@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { sendEmail } from "@/lib/email";
 import { buildInvoiceEmailHtml, generateInvoicePdfBuffer } from "@/lib/invoice";
+import { appendOrderToGoogleSheet } from "@/lib/google-sheets";
 import crypto from "crypto";
 
 export async function POST(req: Request) {
@@ -125,6 +126,11 @@ export async function POST(req: Request) {
         `[ADMIN] New Order: #${order.order_number}`,
         invoiceHtml,
         pdfAttachments
+      );
+
+      // Sync verified order (net of Razorpay fee, credited to Harshil) to Google Sheet ledger
+      await appendOrderToGoogleSheet(order).catch((err) =>
+        console.error("Sheet sync warning:", err)
       );
 
       return NextResponse.json({ success: true, order_number: order.order_number });
