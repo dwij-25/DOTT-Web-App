@@ -307,7 +307,7 @@ export default function ProfileTabs({ user, hasPassword, currentTarget, progress
                                   <span className="text-xs font-bold tracking-wider text-white/95">{item.sticker.name}</span>
                                 </div>
                                 <div className={`text-[10px] font-mono tracking-widest ${itemType.sizeClassName}`}>
-                                  QTY: {item.quantity} · {item.size || item.sticker?.size || "5cm x 5cm"}
+                                  QTY: {item.quantity} · {item.size || item.sticker?.size || "35mm x 35mm"}
                                 </div>
                               </div>
                             </div>

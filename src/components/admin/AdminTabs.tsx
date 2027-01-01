@@ -784,7 +784,7 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
                                           <span className="text-white/75">₹{(item.price || 0) / 100}</span>
                                         </div>
                                         <div className={`text-[9px] font-mono mt-0.5 ${itemType.sizeClassName}`}>
-                                          {item.size || item.sticker?.size || "5cm"} · {item.sticker?.finish || "GLOSS"}
+                                          {item.size || item.sticker?.size || "35mm"} · {item.sticker?.finish || "GLOSS"}
                                         </div>
                                       </div>
                                     </div>
@@ -1051,7 +1051,7 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
                                                   <span className="text-white/80">₹{(item.price || 0) / 100}</span>
                                                 </div>
                                                 <div className={`text-[10px] font-mono mt-0.5 ${itemType.sizeClassName}`}>
-                                                  {item.size || item.sticker?.size || "5cm"} · {item.sticker?.finish || "GLOSS"}
+                                                  {item.size || item.sticker?.size || "35mm"} · {item.sticker?.finish || "GLOSS"}
                                                 </div>
                                               </div>
                                             </div>

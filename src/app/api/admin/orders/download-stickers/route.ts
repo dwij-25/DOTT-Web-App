@@ -92,7 +92,7 @@ function generateOrderManifest(order: any): string {
     totalStickers += qty;
     const stickerName = item.sticker?.name || "Sticker";
     const finish = item.sticker?.finish || "GLOSS";
-    const size = item.sticker?.size || "5cm";
+    const size = item.size || item.sticker?.size || "35mm x 35mm";
     const unitPrice = (item.price || 0) / 100;
 
     text += `${idx + 1}. [x${qty}] ${stickerName}\n`;

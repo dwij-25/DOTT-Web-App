@@ -5,6 +5,10 @@ import { Sticker } from "@prisma/client";
 import { useCartStore, useUIStore } from "@/lib/store";
 import {
   STICKER_SIZE_OPTIONS,
+  PHONE_STICKER_SIZE,
+  STANDARD_STICKER_SIZE,
+  LARGE_STICKER_SIZE,
+  A4_POSTER_SIZE,
   getDefaultSizeForSticker,
   getStickerSizeOption,
   getUnitPriceForSize,
@@ -12,7 +16,7 @@ import {
   normalizeStickerSize,
   formatRupees,
 } from "@/lib/sticker-sizes";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -43,6 +47,22 @@ export default function StickerDetailClient({
   const isPoster = isPosterItem(sticker);
   const [selectedSize, setSelectedSize] = useState<string>(() => getDefaultSizeForSticker(sticker));
   const selectedSizeObj = getStickerSizeOption(selectedSize);
+  const [activeSlide, setActiveSlide] = useState<0 | 1>(0);
+  const [previewDevice, setPreviewDevice] = useState<"PHONE" | "LAPTOP">("PHONE");
+  const [deviceFinish, setDeviceFinish] = useState<"DARK" | "LIGHT">("DARK");
+  const [posterBg, setPosterBg] = useState<"BLACK" | "WHITE">("BLACK");
+  const [touchStartX, setTouchStartX] = useState<number | null>(null);
+
+  const isA4Selected = selectedSize === A4_POSTER_SIZE;
+
+  const handleSelectSize = (sizeId: string) => {
+    setSelectedSize(sizeId);
+    if (sizeId === LARGE_STICKER_SIZE) {
+      setPreviewDevice("LAPTOP");
+    } else if (sizeId === PHONE_STICKER_SIZE) {
+      setPreviewDevice("PHONE");
+    }
+  };
 
   const currentCartItem = items.find(
     (i) => i.sticker.id === sticker.id && normalizeStickerSize(i.customSize) === selectedSize
@@ -55,6 +75,21 @@ export default function StickerDetailClient({
   const basePriceInRs = isPoster ? 25 : basePricePaise / 100;
   const freeShippingThreshold = 350;
   const minStickersForFreeShipping = Math.max(1, Math.ceil(freeShippingThreshold / basePriceInRs));
+
+  // True physical scale on a ~71.5mm x 147mm phone back & ~312mm x 221mm laptop lid
+  const phoneStickerWidthPct =
+    selectedSize === STANDARD_STICKER_SIZE
+      ? 63
+      : selectedSize === LARGE_STICKER_SIZE
+      ? 84
+      : 49; // 35mm / 71.5mm = 48.95%
+
+  const laptopStickerWidthPct =
+    selectedSize === LARGE_STICKER_SIZE
+      ? 33
+      : selectedSize === STANDARD_STICKER_SIZE
+      ? 16.5
+      : 13; // ~35mm vs 45mm vs 100mm on a 312mm laptop backside
 
   const handleIncrement = (itemToModify: Sticker = sticker, customSizeOverride?: string) => {
     const sizeToUse =
@@ -94,23 +129,410 @@ export default function StickerDetailClient({
     <>
       <div className="max-w-7xl mx-auto w-full px-5 sm:px-8 md:px-16 lg:px-24 pb-24 flex flex-col lg:flex-row gap-10 lg:gap-24">
       
-      {/* Left: Image Viewer */}
+      {/* Left: Image Carousel (1: Sticker Artwork, 2: Phone Device Preview) */}
       <motion.div 
         initial={{ opacity: 0, x: -20 }}
         animate={{ opacity: 1, x: 0 }}
-        className="flex-1"
+        className="flex-1 flex flex-col gap-3"
       >
-        <div className="relative w-full aspect-square border border-[#1A1A1A] bg-[#0D0D0D] flex items-center justify-center overflow-hidden">
-          {/* Subtle noise */}
-          <div className="absolute inset-0 opacity-[0.03] pointer-events-none bg-[radial-gradient(#fff_1px,transparent_1px)] bg-[size:16px_16px]" />
-          <Image 
-            src={sticker.image_url} 
-            alt={cleanDisplayName(sticker.name)} 
-            fill
-            priority
-            sizes="(max-width: 768px) 100vw, 50vw"
-            className="p-8 md:p-16 object-contain z-10" 
-          />
+        <div
+          className="relative w-full aspect-square border border-[#1A1A1A] bg-[#0D0D0D] flex items-center justify-center overflow-hidden select-none group"
+          onTouchStart={(e) => setTouchStartX(e.touches[0].clientX)}
+          onTouchEnd={(e) => {
+            if (touchStartX === null) return;
+            const delta = e.changedTouches[0].clientX - touchStartX;
+            if (delta < -40) setActiveSlide(1);
+            else if (delta > 40) setActiveSlide(0);
+            setTouchStartX(null);
+          }}
+        >
+          {/* Subtle grid background */}
+          <div className="absolute inset-0 opacity-[0.04] pointer-events-none bg-[radial-gradient(#fff_1px,transparent_1px)] bg-[size:16px_16px]" />
+
+          {/* Slide 1 vs Slide 2 */}
+          <AnimatePresence mode="wait">
+            {activeSlide === 0 ? (
+              <motion.div
+                key="slide-artwork"
+                initial={{ opacity: 0, scale: 0.98 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.98 }}
+                transition={{ duration: 0.2 }}
+                className="relative w-full h-full flex items-center justify-center"
+              >
+                <Image 
+                  src={sticker.image_url} 
+                  alt={cleanDisplayName(sticker.name)} 
+                  fill
+                  priority
+                  sizes="(max-width: 768px) 100vw, 50vw"
+                  className="p-8 md:p-16 object-contain z-10" 
+                />
+                <div className="absolute top-3 left-3 z-20 px-2.5 py-1 bg-black/75 border border-white/15 rounded font-mono text-[10px] tracking-widest text-white/75 uppercase">
+                  01 / STICKER ARTWORK
+                </div>
+              </motion.div>
+            ) : isA4Selected ? (
+              <motion.div
+                key="slide-a4-poster"
+                initial={{ opacity: 0, scale: 0.98 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.98 }}
+                transition={{ duration: 0.2 }}
+                className="relative w-full h-full flex flex-col justify-between p-3 sm:p-4 bg-gradient-to-b from-[#111315] via-[#090A0B] to-[#050505]"
+              >
+                {/* Row 1: Poster Header & Black/White Sheet Toggle */}
+                <div className="shrink-0 z-30 flex items-center justify-between gap-2">
+                  <span className="px-2.5 py-1 bg-black/80 border border-[#b4ff39]/40 rounded font-mono text-[9px] sm:text-[10px] tracking-widest text-[#b4ff39] uppercase whitespace-nowrap">
+                    02 / A4 POSTER (21×29.7 CM)
+                  </span>
+                  <div className="flex items-center bg-black/80 border border-white/15 rounded p-0.5 text-[9px] font-mono shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setPosterBg("BLACK")}
+                      className={`px-2 py-0.5 rounded transition-colors cursor-pointer whitespace-nowrap ${
+                        posterBg === "BLACK" ? "bg-white text-black font-bold" : "text-white/60 hover:text-white"
+                      }`}
+                    >
+                      BLACK
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPosterBg("WHITE")}
+                      className={`px-2 py-0.5 rounded transition-colors cursor-pointer whitespace-nowrap ${
+                        posterBg === "WHITE" ? "bg-white text-black font-bold" : "text-white/60 hover:text-white"
+                      }`}
+                    >
+                      WHITE
+                    </button>
+                  </div>
+                </div>
+
+                {/* Row 2: A4 Sheet Portrait Frame (No Device — Maximum Fit Print Preview) */}
+                <div className="flex-1 min-h-0 flex items-center justify-center py-2 sm:py-3">
+                  <div
+                    className={`relative h-full max-h-[370px] w-auto aspect-[210/297] rounded-[3px] border transition-colors duration-300 overflow-hidden flex items-center justify-center ${
+                      posterBg === "BLACK"
+                        ? "bg-[#09090B] border-white/25 shadow-[0_24px_60px_rgba(0,0,0,0.95)]"
+                        : "bg-[#F7F7F5] border-black/15 shadow-[0_24px_60px_rgba(0,0,0,0.75)]"
+                    }`}
+                  >
+                    <div className="relative w-full h-full p-2 sm:p-2.5 flex items-center justify-center">
+                      <Image
+                        src={sticker.image_url}
+                        alt={`${cleanDisplayName(sticker.name)} A4 Poster`}
+                        fill
+                        sizes="300px"
+                        className="object-contain p-1.5 sm:p-2"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Row 3: Scale Confirmation Label */}
+                <div className="shrink-0 flex items-center justify-center z-30">
+                  <span className="px-3 py-1 rounded bg-black/80 border border-white/15 font-mono text-[9px] sm:text-[10px] tracking-wider text-white/80 uppercase whitespace-nowrap">
+                    MAX FIT ON A4 ({posterBg} SHEET) · 21×29.7 CM
+                  </span>
+                </div>
+              </motion.div>
+            ) : (
+              <motion.div
+                key={`slide-device-${previewDevice}`}
+                initial={{ opacity: 0, scale: 0.98 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.98 }}
+                transition={{ duration: 0.2 }}
+                className="relative w-full h-full flex flex-col justify-between p-3 sm:p-4 bg-gradient-to-b from-[#111315] via-[#090A0B] to-[#050505]"
+              >
+                {/* Row 1: Device Type Switcher (Phone / Laptop) & Finish Switcher */}
+                <div className="shrink-0 z-30 flex items-center justify-between gap-2">
+                  <div className="flex items-center bg-black/80 border border-[#b4ff39]/40 rounded p-0.5 text-[9px] font-mono shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewDevice("PHONE")}
+                      className={`px-2 py-0.5 rounded transition-colors cursor-pointer whitespace-nowrap ${
+                        previewDevice === "PHONE" ? "bg-[#b4ff39] text-black font-bold" : "text-white/65 hover:text-white"
+                      }`}
+                    >
+                      PHONE
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewDevice("LAPTOP")}
+                      className={`px-2 py-0.5 rounded transition-colors cursor-pointer whitespace-nowrap ${
+                        previewDevice === "LAPTOP" ? "bg-[#b4ff39] text-black font-bold" : "text-white/65 hover:text-white"
+                      }`}
+                    >
+                      LAPTOP
+                    </button>
+                  </div>
+
+                  <span className="hidden sm:inline-block font-mono text-[9px] tracking-widest text-white/55 uppercase whitespace-nowrap">
+                    {selectedSizeObj.shortLabel}
+                  </span>
+
+                  <div className="flex items-center bg-black/80 border border-white/15 rounded p-0.5 text-[9px] font-mono shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setDeviceFinish("DARK")}
+                      className={`px-2 py-0.5 rounded transition-colors cursor-pointer whitespace-nowrap ${
+                        deviceFinish === "DARK" ? "bg-white text-black font-bold" : "text-white/60 hover:text-white"
+                      }`}
+                    >
+                      DARK
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeviceFinish("LIGHT")}
+                      className={`px-2 py-0.5 rounded transition-colors cursor-pointer whitespace-nowrap ${
+                        deviceFinish === "LIGHT" ? "bg-white text-black font-bold" : "text-white/60 hover:text-white"
+                      }`}
+                    >
+                      SILVER
+                    </button>
+                  </div>
+                </div>
+
+                {/* Row 2: Device Backside Mockup (Phone OR Laptop Lid) */}
+                <div className="flex-1 min-h-0 flex items-center justify-center py-2 sm:py-3">
+                  {previewDevice === "PHONE" ? (
+                    <div
+                      className={`relative h-full max-h-[355px] w-auto aspect-[71.5/147] rounded-[24px] sm:rounded-[30px] border-[3px] shadow-[0_20px_50px_rgba(0,0,0,0.9)] overflow-hidden transition-colors duration-300 ${
+                        deviceFinish === "DARK"
+                          ? "bg-gradient-to-br from-[#23252a] via-[#121316] to-[#08090a] border-[#4b4f58]"
+                          : "bg-gradient-to-br from-[#f2f3f5] via-[#dcdfe4] to-[#c4c8d0] border-[#ffffff]"
+                      }`}
+                    >
+                      {/* Side Hardware Buttons */}
+                      <div className="absolute -right-[3px] top-[28%] w-[2px] h-9 bg-white/30 rounded-l" />
+                      <div className="absolute -left-[3px] top-[23%] w-[2px] h-6 bg-white/30 rounded-r" />
+                      <div className="absolute -left-[3px] top-[33%] w-[2px] h-6 bg-white/30 rounded-r" />
+
+                      {/* Glossy glass reflection */}
+                      <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/[0.08] to-transparent pointer-events-none" />
+
+                      {/* Top-Left Pro Camera Bump */}
+                      <div
+                        className={`absolute top-[4.5%] left-[7%] w-[38%] aspect-square rounded-[12px] sm:rounded-[16px] border p-1 sm:p-1.5 grid grid-cols-2 grid-rows-2 gap-1 shadow-md ${
+                          deviceFinish === "DARK"
+                            ? "bg-[#0d0e10]/95 border-white/15"
+                            : "bg-[#e9ebef]/95 border-black/15"
+                        }`}
+                      >
+                        <div className="rounded-full bg-[#090b0f] border-2 border-[#393d47] flex items-center justify-center">
+                          <div className="w-[45%] h-[45%] rounded-full bg-[#1b2b48]" />
+                        </div>
+                        <div className="flex items-center justify-center">
+                          <div className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-amber-100/80 border border-black/30" />
+                        </div>
+                        <div className="rounded-full bg-[#090b0f] border-2 border-[#393d47] flex items-center justify-center">
+                          <div className="w-[45%] h-[45%] rounded-full bg-[#1b2b48]" />
+                        </div>
+                        <div className="rounded-full bg-[#090b0f] border-2 border-[#393d47] flex items-center justify-center">
+                          <div className="w-[45%] h-[45%] rounded-full bg-[#142038]" />
+                        </div>
+                      </div>
+
+                      {/* Subtle Brand Watermark near bottom */}
+                      <div
+                        className={`absolute bottom-[6%] inset-x-0 text-center font-display font-black tracking-[0.28em] text-[8px] sm:text-[9px] select-none pointer-events-none ${
+                          deviceFinish === "DARK" ? "text-white/15" : "text-black/20"
+                        }`}
+                      >
+                        DOTT.
+                      </div>
+
+                      {/* Placed Sticker to Scale */}
+                      <div className="absolute inset-x-0 top-[42%] flex flex-col items-center justify-center pointer-events-none">
+                        <div
+                          style={{ width: `${phoneStickerWidthPct}%` }}
+                          className="relative aspect-square transition-all duration-300 flex items-center justify-center"
+                        >
+                          <Image
+                            src={sticker.image_url}
+                            alt={`${cleanDisplayName(sticker.name)} on phone`}
+                            fill
+                            sizes="220px"
+                            className="object-contain drop-shadow-[0_6px_14px_rgba(0,0,0,0.65)]"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    /* Realistic Laptop Lid Backside (~312mm x 221mm proportion) */
+                    <div
+                      className={`relative w-[88%] max-w-[385px] aspect-[312/221] rounded-[14px] sm:rounded-[18px] border-[3px] shadow-[0_24px_60px_rgba(0,0,0,0.9)] overflow-hidden transition-colors duration-300 flex items-center justify-center ${
+                        deviceFinish === "DARK"
+                          ? "bg-gradient-to-br from-[#23252a] via-[#131418] to-[#08090b] border-[#4b4f58]"
+                          : "bg-gradient-to-br from-[#f0f2f5] via-[#dcdfe6] to-[#c3c7d0] border-[#ffffff]"
+                      }`}
+                    >
+                      {/* Anodized metallic sheen */}
+                      <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/[0.08] to-transparent pointer-events-none" />
+
+                      {/* Corner screw/foot dots for lid detail */}
+                      <div className={`absolute top-2.5 left-2.5 w-1.5 h-1.5 rounded-full ${deviceFinish === "DARK" ? "bg-white/10" : "bg-black/10"}`} />
+                      <div className={`absolute top-2.5 right-2.5 w-1.5 h-1.5 rounded-full ${deviceFinish === "DARK" ? "bg-white/10" : "bg-black/10"}`} />
+
+                      {/* Subtle Center-Top / Bottom Hinge Lip */}
+                      <div
+                        className={`absolute bottom-0 left-1/2 -translate-x-1/2 w-[52%] h-2.5 sm:h-3 rounded-t-md ${
+                          deviceFinish === "DARK" ? "bg-black/55 border-t border-white/10" : "bg-black/15 border-t border-black/10"
+                        }`}
+                      />
+                      <div
+                        className={`absolute bottom-5 inset-x-0 text-center font-display font-black tracking-[0.35em] text-[8px] sm:text-[9px] select-none pointer-events-none ${
+                          deviceFinish === "DARK" ? "text-white/15" : "text-black/20"
+                        }`}
+                      >
+                        DOTT.
+                      </div>
+
+                      {/* Placed Sticker to Scale on Laptop Lid */}
+                      <div
+                        style={{ width: `${laptopStickerWidthPct}%` }}
+                        className="relative aspect-square transition-all duration-300 flex items-center justify-center pointer-events-none -translate-y-1"
+                      >
+                        <Image
+                          src={sticker.image_url}
+                          alt={`${cleanDisplayName(sticker.name)} on laptop backside`}
+                          fill
+                          sizes="220px"
+                          className="object-contain drop-shadow-[0_6px_14px_rgba(0,0,0,0.6)]"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Row 3: Quick Sticker Size Comparison Pills */}
+                <div className="shrink-0 flex flex-col items-center gap-1 z-30">
+                  <div className="flex items-center justify-center gap-1.5 sm:gap-2 flex-nowrap">
+                    <button
+                      type="button"
+                      onClick={() => handleSelectSize(PHONE_STICKER_SIZE)}
+                      className={`px-2 sm:px-2.5 py-1 rounded text-[8.5px] sm:text-[9.5px] font-mono font-bold border transition-colors cursor-pointer whitespace-nowrap ${
+                        selectedSize === PHONE_STICKER_SIZE
+                          ? "bg-[#b4ff39] text-black border-[#b4ff39]"
+                          : "bg-black/80 text-white/70 border-white/20 hover:border-white/50"
+                      }`}
+                    >
+                      35×35 · ₹25
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSelectSize(STANDARD_STICKER_SIZE)}
+                      className={`px-2 sm:px-2.5 py-1 rounded text-[8.5px] sm:text-[9.5px] font-mono font-bold border transition-colors cursor-pointer whitespace-nowrap ${
+                        selectedSize === STANDARD_STICKER_SIZE
+                          ? "bg-[#b4ff39] text-black border-[#b4ff39]"
+                          : "bg-black/80 text-white/70 border-white/20 hover:border-white/50"
+                      }`}
+                    >
+                      45×45 · ₹29
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSelectSize(LARGE_STICKER_SIZE)}
+                      className={`px-2 sm:px-2.5 py-1 rounded text-[8.5px] sm:text-[9.5px] font-mono font-bold border transition-colors cursor-pointer whitespace-nowrap ${
+                        selectedSize === LARGE_STICKER_SIZE
+                          ? "bg-[#b4ff39] text-black border-[#b4ff39]"
+                          : "bg-black/80 text-white/70 border-white/20 hover:border-white/50"
+                      }`}
+                    >
+                      10×10CM · ₹49
+                    </button>
+                  </div>
+                  {selectedSize === LARGE_STICKER_SIZE && previewDevice === "PHONE" && (
+                    <div className="text-[8.5px] font-mono text-amber-300/90 tracking-wider uppercase text-center whitespace-nowrap">
+                      10×10 CM IS WIDER THAN PHONE — SWITCH TO LAPTOP ABOVE
+                    </div>
+                  )}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Left / Right Carousel Navigation Arrows */}
+          <button
+            type="button"
+            aria-label="Previous image"
+            onClick={() => setActiveSlide((prev) => (prev === 0 ? 1 : 0))}
+            className="absolute left-3 top-1/2 -translate-y-1/2 z-30 w-9 h-9 rounded-full bg-black/75 border border-white/25 hover:border-[#b4ff39] text-white hover:text-[#b4ff39] flex items-center justify-center text-lg font-bold transition-colors cursor-pointer"
+          >
+            ‹
+          </button>
+          <button
+            type="button"
+            aria-label="Next image"
+            onClick={() => setActiveSlide((prev) => (prev === 1 ? 0 : 1))}
+            className="absolute right-3 top-1/2 -translate-y-1/2 z-30 w-9 h-9 rounded-full bg-black/75 border border-white/25 hover:border-[#b4ff39] text-white hover:text-[#b4ff39] flex items-center justify-center text-lg font-bold transition-colors cursor-pointer"
+          >
+            ›
+          </button>
+        </div>
+
+        {/* Carousel Thumbnails / Slide Selector */}
+        <div className="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={() => setActiveSlide(0)}
+            className={`flex items-center gap-3 p-2.5 border rounded-lg transition-all cursor-pointer text-left ${
+              activeSlide === 0
+                ? "border-[#b4ff39] bg-[#b4ff39]/10"
+                : "border-white/15 bg-[#0D0D0D] hover:border-white/40"
+            }`}
+          >
+            <div className="relative w-10 h-10 bg-black border border-white/10 rounded p-1 shrink-0">
+              <Image
+                src={sticker.image_url}
+                alt="Sticker artwork"
+                fill
+                sizes="40px"
+                className="object-contain p-1"
+              />
+            </div>
+            <div className="min-w-0">
+              <div className={`font-mono text-[10px] font-bold tracking-wider uppercase whitespace-nowrap ${activeSlide === 0 ? "text-[#b4ff39]" : "text-white"}`}>
+                01 · ARTWORK
+              </div>
+              <div className="font-mono text-[9px] text-white/50 truncate">
+                Full Artwork Cut
+              </div>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveSlide(1)}
+            className={`flex items-center gap-3 p-2.5 border rounded-lg transition-all cursor-pointer text-left ${
+              activeSlide === 1
+                ? "border-[#b4ff39] bg-[#b4ff39]/10"
+                : "border-white/15 bg-[#0D0D0D] hover:border-white/40"
+            }`}
+          >
+            <div className="w-10 h-10 bg-black border border-white/10 rounded flex items-center justify-center shrink-0">
+              {isA4Selected ? (
+                <div className={`w-5 h-7 rounded-[2px] border flex items-center justify-center ${
+                  posterBg === "WHITE" ? "bg-white border-black/30" : "bg-[#141416] border-white/50"
+                }`}>
+                  <div className="w-3.5 h-3.5 rounded-[1px] bg-[#b4ff39]/80" />
+                </div>
+              ) : (
+                <div className="w-4 h-7 rounded-[4px] border border-white/60 bg-[#1a1c20] relative flex items-center justify-center">
+                  <div className="w-2 h-2 rounded-[1px] bg-[#b4ff39]/80 mt-1" />
+                </div>
+              )}
+            </div>
+            <div className="min-w-0">
+              <div className={`font-mono text-[10px] font-bold tracking-wider uppercase whitespace-nowrap ${activeSlide === 1 ? "text-[#b4ff39]" : "text-white"}`}>
+                {isA4Selected ? "02 · A4 POSTER" : "02 · ON DEVICE"}
+              </div>
+              <div className="font-mono text-[9px] text-white/50 truncate">
+                {isA4Selected ? "Black / White Sheet" : "Phone & Laptop"}
+              </div>
+            </div>
+          </button>
         </div>
       </motion.div>
 
@@ -155,10 +577,10 @@ export default function StickerDetailClient({
               SELECT SIZE <span className="text-[#b4ff39]">({selectedSizeObj.dimensions})</span>
             </span>
             <span className="text-[10px] font-mono text-white/40 uppercase tracking-wider">
-              3 SIZES AVAILABLE
+              {STICKER_SIZE_OPTIONS.length} SIZES AVAILABLE
             </span>
           </div>
-          <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5">
             {STICKER_SIZE_OPTIONS.map((opt) => {
               const isSelected = selectedSize === opt.id;
               const optPricePaise = getUnitPriceForSize(basePricePaise, opt.id, isPoster);
@@ -166,7 +588,7 @@ export default function StickerDetailClient({
                 <button
                   key={opt.id}
                   type="button"
-                  onClick={() => setSelectedSize(opt.id)}
+                  onClick={() => handleSelectSize(opt.id)}
                   className={`relative p-2 sm:p-3 border-2 rounded-lg text-left transition-all cursor-pointer flex flex-col justify-between gap-2 min-w-0 overflow-hidden ${
                     isSelected
                       ? "border-[#b4ff39] bg-[#b4ff39]/10 shadow-[0_0_20px_rgba(180,255,57,0.2)]"
@@ -193,30 +615,50 @@ export default function StickerDetailClient({
           </div>
         </div>
 
-        {/* Highlighted Specs: Gloss Finish & Selected Size */}
-        <div className="mb-8 grid grid-cols-2 gap-3 p-4 bg-[#141414] border-2 border-white/20 rounded-xl shadow-[0_4px_25px_rgba(0,0,0,0.6)]">
-          <div className="flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-amber-400/20 to-amber-600/10 border border-amber-400/40 flex items-center justify-center text-xl shrink-0">
-              ✨
+        {/* Highlighted Specs: Finish, Selected Size & Anti-Fade Material Formula */}
+        <div className="mb-8 p-4 bg-[#141414] border-2 border-white/20 rounded-xl shadow-[0_4px_25px_rgba(0,0,0,0.6)] flex flex-col gap-3.5">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="flex items-center gap-3.5">
+              <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-amber-400/20 to-amber-600/10 border border-amber-400/40 flex items-center justify-center text-xl shrink-0">
+                ✨
+              </div>
+              <div>
+                <span className="block text-[9px] text-white/50 font-mono tracking-widest uppercase">FINISH</span>
+                <span className="text-white font-extrabold text-sm md:text-base tracking-wide uppercase font-mono">
+                  {sticker.finish || "GLOSS"}
+                </span>
+              </div>
             </div>
-            <div>
-              <span className="block text-[9px] text-white/50 font-mono tracking-widest uppercase">FINISH</span>
-              <span className="text-white font-extrabold text-sm md:text-base tracking-wide uppercase font-mono">
-                {sticker.finish || "GLOSS"}
-              </span>
+
+            <div className="flex items-center gap-3.5">
+              <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-[#b4ff39]/20 to-[#b4ff39]/5 border border-[#b4ff39]/40 flex items-center justify-center text-xl shrink-0">
+                📐
+              </div>
+              <div>
+                <span className="block text-[9px] text-white/50 font-mono tracking-widest uppercase">SIZE</span>
+                <span className="text-white font-extrabold text-sm md:text-base tracking-wide uppercase font-mono">
+                  {selectedSizeObj.dimensions}
+                </span>
+              </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-[#b4ff39]/20 to-[#b4ff39]/5 border border-[#b4ff39]/40 flex items-center justify-center text-xl shrink-0">
-              📐
-            </div>
-            <div>
-              <span className="block text-[9px] text-white/50 font-mono tracking-widest uppercase">SIZE</span>
-              <span className="text-white font-extrabold text-sm md:text-base tracking-wide uppercase font-mono">
-                {selectedSizeObj.dimensions}
+          <div className="pt-3 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="px-2 py-0.5 rounded bg-[#b4ff39]/20 border border-[#b4ff39]/50 text-[#b4ff39] font-mono text-[9px] font-bold tracking-widest uppercase whitespace-nowrap shrink-0">
+                NEW FORMULA
+              </span>
+              <span className="text-white/90 font-mono text-[10.5px] sm:text-[11px] font-bold tracking-wide">
+                ANTI-FADE VINYL · WILL NOT FADE
               </span>
             </div>
+            <button
+              type="button"
+              onClick={() => setActiveSlide(1)}
+              className="text-[10px] font-mono text-[#b4ff39] hover:underline uppercase tracking-wider cursor-pointer whitespace-nowrap self-start sm:self-auto"
+            >
+              {isA4Selected ? "PREVIEW A4 POSTER →" : "PREVIEW ON PHONE / LAPTOP →"}
+            </button>
           </div>
         </div>
 

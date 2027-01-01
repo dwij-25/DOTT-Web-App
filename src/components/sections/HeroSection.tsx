@@ -249,7 +249,7 @@ export default function HeroSection() {
           >
             {[...Array(4)].map((_, i) => (
               <span key={i} className="pr-4">
-                DOTT · MAKE YOUR MARK · DROP 001 · BOOT · WATERPROOF · SCRATCHPROOF · ZERO RESIDUE · PIXEL PRECISE · LIMITED DROPS ·&nbsp;
+                DOTT · MAKE YOUR MARK · NEW ANTI-FADE FORMULA · NEVER FADES · WATERPROOF · SCRATCHPROOF · ZERO RESIDUE · PIXEL PRECISE ·&nbsp;
               </span>
             ))}
           </motion.div>
@@ -262,7 +262,7 @@ export default function HeroSection() {
           >
             {[...Array(4)].map((_, i) => (
               <span key={i} className="pr-4">
-                @DOTT.DROP · 350+ STICKERS · ₹25 EACH · FREE DELIVERY ₹350+ · MARK QUIET ECHO LOUD · SIGNALS NOT STICKERS ·&nbsp;
+                @DOTT.DROP · 350+ STICKERS · PHONE 35×35MM ₹25 · STANDARD 45×45MM ₹29 · CUSTOM ₹35 · FREE DELIVERY ₹350+ ·&nbsp;
               </span>
             ))}
           </motion.div>

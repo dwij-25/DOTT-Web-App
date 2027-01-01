@@ -5,6 +5,11 @@ import { useRef, useMemo, useEffect, useState } from "react";
 
 const FEATURES = [
   {
+    icon: "◈",
+    title: "ZERO FADE FORMULA",
+    desc: "Brand-new UV-locked pigment & laminate formula. Better than ever — colors will not fade.",
+  },
+  {
     icon: "💧",
     title: "WATERPROOF",
     desc: "Survives rain, condensation, daily wear.",
@@ -12,7 +17,7 @@ const FEATURES = [
   {
     icon: "🔩",
     title: "SCRATCHPROOF",
-    desc: "UV coat. Keys, bags, pockets — nothing gets through.",
+    desc: "Armored top coat. Keys, bags, pockets — nothing gets through.",
   },
   {
     icon: "○",
@@ -25,14 +30,9 @@ const FEATURES = [
     desc: "Laser-cut edges. Every pixel exactly as designed.",
   },
   {
-    icon: "◈",
-    title: "EXTREME DURABILITY",
-    desc: "Outdoor-grade adhesive. Built to last.",
-  },
-  {
     icon: "⬡",
-    title: "LIMITED DROPS",
-    desc: "Numbered runs. When it's gone, it's gone.",
+    title: "EXTREME DURABILITY",
+    desc: "Outdoor-grade anti-fade vinyl built to last on phones, laptops & gear.",
   }
 ];
 

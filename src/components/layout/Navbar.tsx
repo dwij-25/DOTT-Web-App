@@ -71,6 +71,15 @@ export default function Navbar() {
                   <span>STICKERS</span>
                 </Link>
               )}
+              {pathname === '/clothing' ? (
+                <Link href="/" className="uiverse-btn mr-2">
+                  <span>HOME</span>
+                </Link>
+              ) : (
+                <Link href="/clothing" className="uiverse-btn mr-2">
+                  <span>CLOTHING</span>
+                </Link>
+              )}
               {session ? (
                 <>
                   {pathname === '/profile' ? (
@@ -132,6 +141,11 @@ export default function Navbar() {
             {pathname !== '/vault' && (
               <Link href="/vault" onClick={handleNavClick} className="uiverse-btn w-full justify-center">
                 <span>STICKERS</span>
+              </Link>
+            )}
+            {pathname !== '/clothing' && (
+              <Link href="/clothing" onClick={handleNavClick} className="uiverse-btn w-full justify-center">
+                <span>CLOTHING</span>
               </Link>
             )}
             {session ? (

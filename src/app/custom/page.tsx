@@ -41,10 +41,10 @@ export default function CustomStickersPage() {
           >
             Your identity. Your design. Whether you want custom text in our curated fonts or have your own artwork you want to stick everywhere, submit your request below.
           </motion.p>
-          <div className="mt-5 inline-flex items-center gap-3 border border-[#b4ff39]/50 bg-[#b4ff39]/10 px-4 py-2 rounded font-mono text-xs tracking-widest">
-            <span className="text-[#b4ff39] font-extrabold">₹29 / CUSTOM STICKER</span>
-            <span className="text-white/40">·</span>
-            <span className="text-white/75">INDIVIDUAL CUSTOM PRICING</span>
+          <div className="mt-5 inline-flex flex-wrap items-center gap-x-3 gap-y-1.5 border border-[#b4ff39]/50 bg-[#b4ff39]/10 px-4 py-2 rounded font-mono text-xs tracking-widest">
+            <span className="text-[#b4ff39] font-extrabold whitespace-nowrap">₹35 / CUSTOM STICKER</span>
+            <span className="hidden sm:inline text-white/40">·</span>
+            <span className="text-white/85 whitespace-nowrap">NEW ANTI-FADE MATERIAL FORMULA</span>
           </div>
         </div>
 
@@ -61,7 +61,7 @@ export default function CustomStickersPage() {
             <div>
               <div className="flex items-center justify-between gap-2 mb-4">
                 <div className="text-[#b4ff39] font-pixel text-xs tracking-[0.2em]">/// OPTION 01</div>
-                <span className="bg-white/10 border border-white/20 text-white font-mono font-bold text-[11px] px-2.5 py-1 rounded">₹29 / STICKER</span>
+                <span className="bg-white/10 border border-white/20 text-white font-mono font-bold text-[11px] px-2.5 py-1 rounded">₹35 / STICKER</span>
               </div>
               <h2 className="font-display font-black text-2xl md:text-3xl uppercase mb-4 group-hover:text-[#b4ff39] transition-colors break-words">TEXT IDENTITY</h2>
               <p className="text-white/50 text-sm mb-8 leading-relaxed">
@@ -92,11 +92,11 @@ export default function CustomStickersPage() {
             <div className="relative z-10">
               <div className="flex items-center justify-between gap-2 mb-4">
                 <div className="text-[#b4ff39] font-pixel text-xs tracking-[0.2em]">/// OPTION 02</div>
-                <span className="bg-[#b4ff39]/15 border border-[#b4ff39]/40 text-[#b4ff39] font-mono font-bold text-[11px] px-2.5 py-1 rounded">₹29 / STICKER</span>
+                <span className="bg-[#b4ff39]/15 border border-[#b4ff39]/40 text-[#b4ff39] font-mono font-bold text-[11px] px-2.5 py-1 rounded">₹35 / STICKER</span>
               </div>
               <h2 className="font-display font-black text-2xl md:text-3xl uppercase mb-4 group-hover:text-[#b4ff39] transition-colors break-words">YOUR ARTWORK</h2>
               <p className="text-white/50 text-sm mb-8 leading-relaxed">
-                Upload your own logo, illustration, or design. We will print it with our premium gloss or matte finish and ship it to you.
+                Upload your own logo, illustration, or design. Printed on our brand-new anti-fade vinyl formula that holds vibrant colors and never fades.
               </p>
             </div>
 
@@ -154,7 +154,7 @@ export default function CustomStickersPage() {
         {/* Footer info */}
         <div className="mt-16 border-t border-white/10 pt-8 flex items-center justify-between text-xs text-white/30 tracking-widest font-bold uppercase">
           <span>PROCESSING TIME: 3-5 BUSINESS DAYS</span>
-          <span>HIGH QUALITY VINYL</span>
+          <span>NEW ANTI-FADE VINYL FORMULA</span>
         </div>
       </div>
     </main>

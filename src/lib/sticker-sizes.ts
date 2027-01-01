@@ -4,30 +4,45 @@ export interface StickerSizeOption {
   label: string;
   dimensions: string;
   badge: string;
-  fixedPricePaise: number | null; // null => Rs 25 standard 5x5 price
+  fixedPricePaise: number | null;
 }
 
-export const DEFAULT_STICKER_SIZE = "5cm x 5cm";
+export const PHONE_STICKER_SIZE = "35mm x 35mm";
+export const STANDARD_STICKER_SIZE = "45mm x 45mm";
+export const LARGE_STICKER_SIZE = "10cm x 10cm";
+export const DEFAULT_STICKER_SIZE = PHONE_STICKER_SIZE;
 export const A4_POSTER_SIZE = "A4 Poster (21cm x 29.7cm)";
-export const STANDARD_5CM_PRICE_PAISE = 2500;
+export const STANDARD_35MM_PRICE_PAISE = 2500;
+export const STANDARD_5CM_PRICE_PAISE = STANDARD_35MM_PRICE_PAISE;
+export const STANDARD_45MM_PRICE_PAISE = 2900;
+export const CUSTOM_STICKER_PRICE_PAISE = 3500;
 
 /**
  * Available DOTT sticker sizes and fixed prices:
- * - 5cm x 5cm                  -> Rs 25 (2500 paise)
- * - 10cm x 10cm                -> Rs 49 (4900 paise)
- * - A4 Poster (21cm x 29.7cm)  -> Rs 99 (9900 paise)
+ * - 35mm x 35mm                -> Rs 25 (2500 paise) [Phone Sticker]
+ * - 45mm x 45mm                -> Rs 29 (2900 paise) [Standard Sticker]
+ * - 10cm x 10cm                -> Rs 49 (4900 paise) [Large Sticker]
+ * - A4 Poster (21cm x 29.7cm)  -> Rs 99 (9900 paise) [Poster]
  */
 export const STICKER_SIZE_OPTIONS: StickerSizeOption[] = [
   {
-    id: "5cm x 5cm",
-    shortLabel: "5×5 CM",
-    label: "NORMAL STICKER",
-    dimensions: "5cm × 5cm",
-    badge: "STANDARD",
-    fixedPricePaise: null,
+    id: PHONE_STICKER_SIZE,
+    shortLabel: "35×35 MM",
+    label: "PHONE STICKER",
+    dimensions: "35mm × 35mm",
+    badge: "PHONE",
+    fixedPricePaise: 2500,
   },
   {
-    id: "10cm x 10cm",
+    id: STANDARD_STICKER_SIZE,
+    shortLabel: "45×45 MM",
+    label: "STANDARD STICKER",
+    dimensions: "45mm × 45mm",
+    badge: "STANDARD",
+    fixedPricePaise: 2900,
+  },
+  {
+    id: LARGE_STICKER_SIZE,
     shortLabel: "10×10 CM",
     label: "LARGE STICKER",
     dimensions: "10cm × 10cm",
@@ -35,7 +50,7 @@ export const STICKER_SIZE_OPTIONS: StickerSizeOption[] = [
     fixedPricePaise: 4900,
   },
   {
-    id: "A4 Poster (21cm x 29.7cm)",
+    id: A4_POSTER_SIZE,
     shortLabel: "A4 POSTER",
     label: "POSTER STICKER",
     dimensions: "21cm × 29.7cm",
@@ -66,11 +81,38 @@ export function getDefaultSizeForSticker(sticker?: {
 export function normalizeStickerSize(customSize?: string | null): string {
   if (!customSize || !customSize.trim()) return DEFAULT_STICKER_SIZE;
   const trimmed = customSize.trim();
+  const lower = trimmed.toLowerCase();
+
+  // Map legacy 5cm / 5x5 aliases cleanly to the 35x35mm phone size
+  if (
+    lower === "5cm x 5cm" ||
+    lower === "5×5 cm" ||
+    lower === "5cm × 5cm" ||
+    lower === "5x5" ||
+    lower === "5cm" ||
+    lower === "3.5cm x 3.5cm" ||
+    lower === "35x35" ||
+    lower === "35x35mm" ||
+    lower === "35mm"
+  ) {
+    return PHONE_STICKER_SIZE;
+  }
+
+  if (
+    lower === "4.5cm x 4.5cm" ||
+    lower === "45x45" ||
+    lower === "45x45mm" ||
+    lower === "45mm" ||
+    lower === "standard"
+  ) {
+    return STANDARD_STICKER_SIZE;
+  }
+
   const matched = STICKER_SIZE_OPTIONS.find(
     (opt) =>
-      opt.id.toLowerCase() === trimmed.toLowerCase() ||
-      opt.shortLabel.toLowerCase() === trimmed.toLowerCase() ||
-      opt.dimensions.toLowerCase() === trimmed.toLowerCase()
+      opt.id.toLowerCase() === lower ||
+      opt.shortLabel.toLowerCase() === lower ||
+      opt.dimensions.toLowerCase() === lower
   );
   return matched ? matched.id : DEFAULT_STICKER_SIZE;
 }
@@ -85,8 +127,6 @@ export function getStickerSizeOption(customSize?: string | null): StickerSizeOpt
 
 /**
  * Returns unit price in paise for a given base sticker price (paise) and size.
- * Posters store 9900 paise (Rs 99) as their base DB price so A4 is Rs 99 by default,
- * while selecting 5cm x 5cm on a poster uses the standard 5x5 price (Rs 25 / 2500 paise).
  */
 export function getUnitPriceForSize(
   basePricePaise: number,
@@ -98,9 +138,9 @@ export function getUnitPriceForSize(
     return opt.fixedPricePaise;
   }
   if (isPoster || basePricePaise >= 9900) {
-    return STANDARD_5CM_PRICE_PAISE;
+    return STANDARD_35MM_PRICE_PAISE;
   }
-  return basePricePaise || STANDARD_5CM_PRICE_PAISE;
+  return basePricePaise || STANDARD_35MM_PRICE_PAISE;
 }
 
 export function formatRupees(paise: number): string {

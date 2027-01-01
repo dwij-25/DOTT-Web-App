@@ -71,7 +71,7 @@ export default function KickoffClientView({ stickers }: { stickers: Sticker[] })
                 DOTT X <span className="text-[#E83C3C]">KICKOFF</span>
               </h2>
               <p className="text-white/60 text-xs md:text-sm font-mono mt-3 max-w-2xl">
-                Official football &amp; soccer vinyl editions. Click any sticker to pick custom sizes (5×5 cm, 10×10 cm, or A4 Poster) or add directly to your pack.
+                Official football &amp; soccer vinyl editions. Click any sticker to pick custom sizes (35×35 mm Phone, 45×45 mm Standard, 10×10 cm, or A4 Poster) or add directly to your pack.
               </p>
             </div>
             <div className="flex items-center gap-3 shrink-0">

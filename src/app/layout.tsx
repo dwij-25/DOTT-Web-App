@@ -38,10 +38,10 @@ const pressStart2P = Press_Start_2P({
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.dottdrop.com"),
   title: "DOTT. | Make Your Mark.",
-  description: "Pixel stickers. Drop culture. No residue. Collect limited cyber, streetwear & anime vinyl stickers.",
+  description: "Anti-fade vinyl stickers. Drop culture. No residue. Collect limited cyber, streetwear & anime stickers built to never fade.",
   openGraph: {
     title: "DOTT. | Make Your Mark.",
-    description: "Pixel stickers. Drop culture. No residue. Limited edition vinyl sticker drops.",
+    description: "Anti-fade vinyl stickers. Drop culture. No residue. Limited edition sticker drops built to never fade.",
     url: "https://www.dottdrop.com",
     siteName: "DOTT DROP",
     images: [
