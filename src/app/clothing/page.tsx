@@ -98,7 +98,7 @@ export default function ClothingComingSoonPage() {
           transition={{ delay: 0.22 }}
           className="max-w-xl text-white/65 text-sm sm:text-base leading-relaxed mb-10 font-mono"
         >
-          Heavyweight oversized tees, heavyweight hoodies, and limited streetwear capsules engineered with the exact same DOTT drop DNA. Launching very soon.
+          Oversized tees, hoodies, and limited streetwear capsules crafted in 100% pure cotton with the exact same DOTT drop DNA. Launching very soon.
         </motion.p>
 
         {/* Teaser Spec Tiles */}
@@ -110,8 +110,8 @@ export default function ClothingComingSoonPage() {
         >
           <div className="border border-white/15 bg-[#0D0D0F] p-4 rounded-lg">
             <div className="text-[10px] font-pixel text-[#b4ff39] tracking-widest mb-1.5">/// 01</div>
-            <div className="font-display font-bold text-sm uppercase text-white mb-1">280+ GSM COTTON</div>
-            <div className="text-xs font-mono text-white/50">Boxy streetwear silhouettes built for daily wear.</div>
+            <div className="font-display font-bold text-sm uppercase text-white mb-1">100% PURE COTTON</div>
+            <div className="text-xs font-mono text-white/50">Soft breathable pure cotton silhouettes built for daily wear.</div>
           </div>
           <div className="border border-white/15 bg-[#0D0D0F] p-4 rounded-lg">
             <div className="text-[10px] font-pixel text-[#b4ff39] tracking-widest mb-1.5">/// 02</div>
