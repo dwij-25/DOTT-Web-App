@@ -54,18 +54,6 @@ export default function ClothingComingSoonPage() {
       <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] bg-[#b4ff39]/[0.07] rounded-full blur-[120px] pointer-events-none" />
 
       <div className="max-w-4xl mx-auto w-full relative z-10 flex flex-col items-center text-center">
-        {/* Status Pill */}
-        <motion.div
-          initial={{ opacity: 0, y: -12 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="inline-flex items-center gap-2.5 border border-[#b4ff39]/50 bg-[#b4ff39]/10 px-4 py-1.5 rounded-full mb-8"
-        >
-          <span className="w-2 h-2 rounded-full bg-[#b4ff39] animate-pulse" />
-          <span className="font-pixel text-[10px] tracking-[0.22em] text-[#b4ff39] uppercase">
-            DROP 002 // APPAREL DIVISION
-          </span>
-        </motion.div>
-
         {/* Main Title */}
         <motion.h1
           initial={{ opacity: 0, y: 16 }}
