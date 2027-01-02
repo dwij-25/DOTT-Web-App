@@ -60,7 +60,7 @@ export default function KickoffOverlays() {
             className="text-2xl sm:text-4xl md:text-6xl text-white uppercase mb-6"
             style={{ fontFamily: "var(--font-start2p)", textShadow: "4px 4px 0 #E83C3C" }}
           >
-            BEYOND THE PITCH
+            BEYOND THE GAME
           </motion.h2>
           <motion.p 
             initial={{ opacity: 0 }}
@@ -147,7 +147,7 @@ export default function KickoffOverlays() {
             <button className="group relative px-12 py-6 bg-white text-black text-lg md:text-xl uppercase font-bold overflow-hidden transition-transform active:scale-95 cursor-pointer">
               <div className="absolute inset-0 bg-[#E83C3C] translate-y-[100%] group-hover:translate-y-0 transition-transform duration-300 ease-out" />
               <span className="relative z-10 group-hover:text-white transition-colors duration-300" style={{ fontFamily: "var(--font-start2p)" }}>
-                SHOP THE PITCH DROP ↓
+                SHOP THE DROP ↓
               </span>
             </button>
           </a>

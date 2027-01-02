@@ -56,38 +56,25 @@ export default function KickoffClientView({ stickers }: { stickers: Sticker[] })
       >
         <div className="max-w-7xl mx-auto">
           {/* Header */}
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12 border-b border-white/15 pb-8">
-            <div>
-              <div className="inline-flex items-center gap-2 bg-[#E83C3C]/15 border border-[#E83C3C]/50 px-3 py-1 rounded-full mb-4">
-                <span className="w-2 h-2 rounded-full bg-[#b4ff39] animate-pulse" />
-                <span className="font-mono text-[10px] font-bold tracking-[0.2em] text-[#b4ff39] uppercase">
-                  DROP 001 // LIVE ON THE PITCH
-                </span>
-              </div>
-              <h2
-                className="text-3xl md:text-5xl text-white uppercase leading-tight"
-                style={{ fontFamily: "var(--font-start2p)" }}
-              >
-                DOTT X <span className="text-[#E83C3C]">KICKOFF</span>
-              </h2>
-              <p className="text-white/60 text-xs md:text-sm font-mono mt-3 max-w-2xl">
-                Official football &amp; soccer vinyl editions. Click any sticker to pick custom sizes (35×35 mm Phone, 45×45 mm Standard, 10×10 cm, or A4 Poster) or add directly to your pack.
-              </p>
-            </div>
-            <div className="flex items-center gap-3 shrink-0">
-              <Link
-                href="/vault"
-                className="border border-white/25 text-white hover:bg-white hover:text-black font-mono text-xs font-bold tracking-widest px-5 py-3 uppercase transition-colors"
-              >
-                FULL VAULT ↗
-              </Link>
-            </div>
+          <div className="flex flex-col items-center justify-center text-center gap-5 mb-12 border-b border-white/15 pb-8">
+            <h2
+              className="text-3xl md:text-5xl text-white uppercase leading-tight text-center"
+              style={{ fontFamily: "var(--font-start2p)" }}
+            >
+              DOTT <span className="text-[#E83C3C]">KICKOFF</span>
+            </h2>
+            <Link
+              href="/vault"
+              className="border border-white/25 text-white hover:bg-white hover:text-black font-mono text-xs font-bold tracking-widest px-5 py-3 uppercase transition-colors"
+            >
+              FULL VAULT ↗
+            </Link>
           </div>
 
           {/* Football Stickers Grid */}
           {stickers.length === 0 ? (
             <div className="py-20 text-center border border-white/10 font-mono text-white/50 text-sm">
-              PITCH DROP RESTOCKING SOON.
+              COLLECTION RESTOCKING SOON.
             </div>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5 md:gap-6">
@@ -119,9 +106,6 @@ export default function KickoffClientView({ stickers }: { stickers: Sticker[] })
                           backgroundSize: "16px 16px",
                         }}
                       />
-                      <span className="absolute top-2.5 left-2.5 text-[9px] font-mono font-bold tracking-widest bg-[#E83C3C] text-white px-2 py-0.5 rounded z-10">
-                        KICKOFF
-                      </span>
                       <Image
                         src={sticker.image_url}
                         alt={cleanDisplayName(sticker.name)}

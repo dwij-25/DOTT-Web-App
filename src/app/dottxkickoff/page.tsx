@@ -8,13 +8,18 @@ const FOOTBALL_KEYWORDS = [
   "soccer",
   "messi",
   "ronaldo",
+  "cr7",
+  "cristiano",
   "neymar",
   "barca",
   "barcelona",
+  "blaugrana",
   "madrid",
+  "hala madrid",
   "liverpool",
   "arsenal",
   "manchester",
+  "man utd",
   "chelsea",
   "mbappe",
   "haaland",
@@ -22,12 +27,23 @@ const FOOTBALL_KEYWORDS = [
   "bellingham",
   "bluelock",
   "blue lock",
+  "isagi",
+  "nagi",
   "fifa",
   "ucl",
   "bayern",
   "psg",
   "juventus",
   "milan",
+  "al nassr",
+  "alnassr",
+  "siuuu",
+  "el bicho",
+  "rooney",
+  "xavi",
+  "iniesta",
+  "portugal",
+  "argentina",
 ];
 
 export default async function KickoffPage() {
@@ -36,14 +52,14 @@ export default async function KickoffPage() {
     orderBy: { slot_number: "asc" },
   });
 
-  const seenNames = new Set<string>();
+  const seenImages = new Set<string>();
   const footballStickers = allStickers.filter((s) => {
-    const searchable = `${s.name} ${s.slug} ${(s.tags || []).join(" ")}`.toLowerCase();
+    const searchable = `${s.name} ${s.slug} ${s.description || ""} ${(s.tags || []).join(" ")}`.toLowerCase();
     const isFootball = FOOTBALL_KEYWORDS.some((kw) => searchable.includes(kw));
     if (!isFootball) return false;
-    const key = s.name.trim().toUpperCase();
-    if (seenNames.has(key)) return false;
-    seenNames.add(key);
+    const key = (s.image_url || s.id).trim();
+    if (seenImages.has(key)) return false;
+    seenImages.add(key);
     return true;
   });
 
