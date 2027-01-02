@@ -35,6 +35,7 @@ export async function POST(req: Request) {
     if (!cleanTitle) {
       return NextResponse.json({ error: "Sheet name is required" }, { status: 400 });
     }
+
     const stickerIds: string[] = Array.isArray(body.sticker_ids)
       ? body.sticker_ids.map((id: unknown) => String(id))
       : [];
@@ -42,6 +43,9 @@ export async function POST(req: Request) {
     if (stickerIds.length === 0) {
       return NextResponse.json({ error: "sticker_ids required" }, { status: 400 });
     }
+
+    const exportFormat = String(body.export_format || "PNG").trim().toUpperCase();
+    const nowIso = new Date().toISOString();
 
     const created = await prisma.printSheetLog.create({
       data: {
@@ -51,10 +55,12 @@ export async function POST(req: Request) {
         background_mode: String(body.background_mode || "transparent"),
         content_mode: String(body.content_mode || "stickers"),
         offset_mm: typeof body.offset_mm === "number" ? body.offset_mm : 0.5,
-        stroke_color: String(body.stroke_color || "#FF00FF"),
+        stroke_color: "#FF00FF",
         stroke_width_mm: typeof body.stroke_width_mm === "number" ? body.stroke_width_mm : 0.35,
         auto_rotate_fit: Boolean(body.auto_rotate_fit),
-        export_format: String(body.export_format || "SAVED"),
+        export_format: exportFormat,
+        download_count: 1,
+        download_history: [{ format: exportFormat, downloaded_at: nowIso }],
         created_by: session?.user?.email || null,
       },
     });
@@ -84,39 +90,49 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: "Log not found" }, { status: 404 });
     }
 
-    // Merge exported variant tags cleanly (e.g. "PNG (STICKERS · TRANSPARENT) | PDF (CUTOUT · TRANSPARENT)")
+    // Stickers, sheet_count, and title are permanently locked once a log is generated.
+    const incomingFormat =
+      typeof body.export_format === "string" && body.export_format.trim()
+        ? body.export_format.trim().toUpperCase()
+        : null;
+
     let nextExportFormat = existing.export_format;
-    if (typeof body.export_format === "string" && body.export_format.trim()) {
-      const incoming = body.export_format.trim().toUpperCase();
+    if (incomingFormat) {
       if (existing.export_format === "SAVED" || !existing.export_format) {
-        nextExportFormat = incoming;
+        nextExportFormat = incomingFormat;
       } else {
         const parts = existing.export_format
           .split("|")
           .map((s) => s.trim())
           .filter(Boolean);
-        if (!parts.includes(incoming)) parts.push(incoming);
+        if (!parts.includes(incomingFormat)) parts.push(incomingFormat);
         nextExportFormat = parts.join(" | ");
       }
     }
 
+    const existingHistory = Array.isArray(existing.download_history)
+      ? (existing.download_history as Array<{ format: string; downloaded_at: string }>)
+      : [];
+    const nextHistory = incomingFormat
+      ? [...existingHistory, { format: incomingFormat, downloaded_at: new Date().toISOString() }]
+      : existingHistory;
+
     const updated = await prisma.printSheetLog.update({
       where: { id: String(id) },
       data: {
-        ...(typeof body.title === "string" && body.title.trim()
-          ? { title: body.title.trim() }
-          : {}),
-        ...(body.sheet_count === 25 || body.sheet_count === 35 ? { sheet_count: body.sheet_count } : {}),
-        ...(Array.isArray(body.sticker_ids)
-          ? { sticker_ids: body.sticker_ids.map((x: unknown) => String(x)) }
-          : {}),
         ...(body.background_mode !== undefined ? { background_mode: String(body.background_mode) } : {}),
         ...(body.content_mode !== undefined ? { content_mode: String(body.content_mode) } : {}),
         ...(typeof body.offset_mm === "number" ? { offset_mm: body.offset_mm } : {}),
-        ...(body.stroke_color !== undefined ? { stroke_color: String(body.stroke_color) } : {}),
         ...(typeof body.stroke_width_mm === "number" ? { stroke_width_mm: body.stroke_width_mm } : {}),
         ...(typeof body.auto_rotate_fit === "boolean" ? { auto_rotate_fit: body.auto_rotate_fit } : {}),
+        stroke_color: "#FF00FF",
         export_format: nextExportFormat,
+        ...(incomingFormat
+          ? {
+              download_count: { increment: 1 },
+              download_history: nextHistory,
+            }
+          : {}),
       },
     });
 

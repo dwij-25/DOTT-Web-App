@@ -352,14 +352,14 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
   };
 
   return (
-    <div className="flex flex-col lg:flex-row gap-8 min-h-[600px]">
+    <div className="flex flex-col lg:flex-row gap-6 lg:gap-8 min-h-[600px]">
       {/* Sidebar Navigation */}
-      <div className="w-full lg:w-48 flex flex-col gap-2">
+      <div className="w-full lg:w-48 grid grid-cols-2 sm:grid-cols-4 lg:flex lg:flex-col gap-2 shrink-0">
         {["DASHBOARD", "ANALYTICS", "STICKERS", "AI MODEL", "PRINT LOGS", "ORDERS", "USERS", "SETTINGS"].map(tab => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
-            className={`text-left px-4 py-3 text-xs tracking-widest font-bold transition-colors border ${
+            className={`text-left px-3 sm:px-4 py-2.5 sm:py-3 text-[11px] sm:text-xs tracking-wider sm:tracking-widest font-bold transition-colors border truncate ${
               activeTab === tab ? "border-white bg-white text-black" : "border-white/20 hover:border-white/50 text-white/50"
             }`}
           >
@@ -369,7 +369,7 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
       </div>
 
       {/* Main Content Area */}
-      <div className="flex-1 bg-black border border-white/20 p-6">
+      <div className="flex-1 min-w-0 bg-black border border-white/20 p-4 sm:p-6 overflow-x-hidden">
         <AnimatePresence mode="wait">
           {activeTab === "DASHBOARD" && (
             <motion.div key="dash" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -431,6 +431,9 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
                   logs={sheetLogs}
                   stickers={stickers}
                   compactLimit={4}
+                  onLogUpdated={(updated) =>
+                    setSheetLogs((prev) => prev.map((l) => (l.id === updated.id ? updated : l)))
+                  }
                 />
               </div>
             </motion.div>
@@ -463,6 +466,9 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
               <PrintSheetHistoryPanel
                 logs={sheetLogs}
                 stickers={stickers}
+                onLogUpdated={(updated) =>
+                  setSheetLogs((prev) => prev.map((l) => (l.id === updated.id ? updated : l)))
+                }
               />
             </motion.div>
           )}

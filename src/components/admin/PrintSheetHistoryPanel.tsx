@@ -3,11 +3,13 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  Clock,
   Download,
   ExternalLink,
   Eye,
   FileCode2,
   FileText,
+  Lock,
   Printer,
   RefreshCw,
   Scissors,
@@ -26,6 +28,13 @@ import {
   renderA3SheetCanvas,
 } from "@/lib/print-studio-engine";
 
+export const CUTCONTOUR_COLOR = "#FF00FF";
+
+export interface DownloadHistoryEntry {
+  format: string;
+  downloaded_at: string;
+}
+
 export interface PrintSheetLogRecord {
   id: string;
   title: string | null;
@@ -38,6 +47,8 @@ export interface PrintSheetLogRecord {
   stroke_width_mm: number;
   auto_rotate_fit: boolean;
   export_format: string;
+  download_count?: number;
+  download_history?: unknown;
   created_by: string | null;
   created_at: string | Date;
 }
@@ -53,6 +64,7 @@ interface PrintSheetHistoryPanelProps {
   logs: PrintSheetLogRecord[];
   stickers: HistoryStickerRef[];
   onSelectLogForStudio?: (log: PrintSheetLogRecord) => void;
+  onLogUpdated?: (updated: PrintSheetLogRecord) => void;
   compactLimit?: number;
 }
 
@@ -67,7 +79,7 @@ function triggerBlobDownload(blob: Blob, filename: string) {
   URL.revokeObjectURL(url);
 }
 
-function formatIstDateTime(input: string | Date) {
+export function formatIstDateTime(input: string | Date) {
   try {
     const d = new Date(input);
     const datePart = new Intl.DateTimeFormat("en-IN", {
@@ -89,13 +101,37 @@ function formatIstDateTime(input: string | Date) {
   }
 }
 
+export function parseDownloadHistory(raw: unknown): DownloadHistoryEntry[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((x): x is { format: string; downloaded_at: string } =>
+      Boolean(x && typeof x === "object" && "format" in x && "downloaded_at" in x)
+    )
+    .map((x) => ({
+      format: String(x.format),
+      downloaded_at: String(x.downloaded_at),
+    }));
+}
+
+function slugify(name: string) {
+  return (
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "sheet"
+  );
+}
+
 export default function PrintSheetHistoryPanel({
   logs,
   stickers,
   onSelectLogForStudio,
+  onLogUpdated,
   compactLimit,
 }: PrintSheetHistoryPanelProps) {
   const [viewingLog, setViewingLog] = useState<PrintSheetLogRecord | null>(null);
+  const [modalBg, setModalBg] = useState<BackgroundMode>("transparent");
+  const [modalContent, setModalContent] = useState<ContentMode>("stickers");
   const [isRenderingModal, setIsRenderingModal] = useState(false);
   const [exportingKind, setExportingKind] = useState<string | null>(null);
   const [modalPreviewUrl, setModalPreviewUrl] = useState<string | null>(null);
@@ -120,7 +156,12 @@ export default function PrintSheetHistoryPanel({
       .filter((s): s is HistoryStickerRef => Boolean(s));
   };
 
-  // Render full-resolution sheet whenever a log is opened in the preview modal
+  const openViewerModal = (log: PrintSheetLogRecord) => {
+    setViewingLog(log);
+    setModalBg((log.background_mode as BackgroundMode) || "transparent");
+    setModalContent((log.content_mode as ContentMode) || "stickers");
+  };
+
   useEffect(() => {
     if (!viewingLog) {
       setModalPreviewUrl(null);
@@ -139,10 +180,10 @@ export default function PrintSheetHistoryPanel({
         canvas,
         stickers: items,
         count: (viewingLog.sheet_count === 25 ? 25 : 35) as SheetCount,
-        backgroundMode: (viewingLog.background_mode as BackgroundMode) || "transparent",
-        contentMode: (viewingLog.content_mode as ContentMode) || "stickers",
-        offsetMm: viewingLog.offset_mm ?? 0,
-        strokeColor: viewingLog.stroke_color || "#FF00FF",
+        backgroundMode: modalBg,
+        contentMode: modalContent,
+        offsetMm: viewingLog.offset_mm ?? 0.5,
+        strokeColor: CUTCONTOUR_COLOR,
         strokeWidthMm: viewingLog.stroke_width_mm ?? 0.35,
         autoRotateFit: Boolean(viewingLog.auto_rotate_fit),
         cachedImages: imageCacheRef.current,
@@ -160,7 +201,42 @@ export default function PrintSheetHistoryPanel({
     return () => {
       cancelled = true;
     };
-  }, [viewingLog, stickerById]);
+  }, [viewingLog, modalBg, modalContent, stickerById]);
+
+  const recordRedownload = async (log: PrintSheetLogRecord, variantTag: string) => {
+    try {
+      const res = await fetch("/api/admin/print-sheets", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: log.id,
+          background_mode: modalBg,
+          content_mode: modalContent,
+          export_format: variantTag,
+        }),
+      });
+      if (res.ok) {
+        const updated: PrintSheetLogRecord = await res.json();
+        setViewingLog(updated);
+        onLogUpdated?.(updated);
+      }
+    } catch (err) {
+      console.error("Failed to log re-download:", err);
+    }
+  };
+
+  const formatVariantTag = (log: PrintSheetLogRecord, format: "PNG" | "PDF" | "SVG" | "DXF") => {
+    const modeText =
+      modalContent === "stickers"
+        ? "STICKERS"
+        : modalContent === "cutout"
+          ? "CUTOUT"
+          : "STICKERS+CUTOUT";
+    if (format === "DXF") {
+      return `DXF (${log.offset_mm === 0 ? "0MM" : `+${log.offset_mm}MM`} CUTOUT)`;
+    }
+    return `${format} (${modeText} · ${modalBg.toUpperCase()})`;
+  };
 
   const buildCleanArtworkData = async (log: PrintSheetLogRecord) => {
     const cleanCanvas = document.createElement("canvas");
@@ -169,10 +245,10 @@ export default function PrintSheetHistoryPanel({
       canvas: cleanCanvas,
       stickers: items,
       count: (log.sheet_count === 25 ? 25 : 35) as SheetCount,
-      backgroundMode: (log.background_mode as BackgroundMode) || "transparent",
+      backgroundMode: modalBg,
       contentMode: "stickers",
-      offsetMm: log.offset_mm ?? 0,
-      strokeColor: log.stroke_color || "#FF00FF",
+      offsetMm: log.offset_mm ?? 0.5,
+      strokeColor: CUTCONTOUR_COLOR,
       strokeWidthMm: log.stroke_width_mm ?? 0.35,
       autoRotateFit: Boolean(log.auto_rotate_fit),
       cachedImages: imageCacheRef.current,
@@ -191,10 +267,12 @@ export default function PrintSheetHistoryPanel({
     setExportingKind("PNG");
     try {
       const blob = await canvasTo300DpiPngBlob(modalCanvasRef.current);
+      const slug = slugify(viewingLog.title || `sheet-${viewingLog.sheet_count}`);
       triggerBlobDownload(
         blob,
-        `dott-a3-${viewingLog.sheet_count}stickers-${viewingLog.content_mode}-${viewingLog.background_mode}-300dpi.png`
+        `dott-${slug}-${viewingLog.sheet_count}stickers-${modalContent}-${modalBg}-300dpi.png`
       );
+      await recordRedownload(viewingLog, formatVariantTag(viewingLog, "PNG"));
     } finally {
       setExportingKind(null);
     }
@@ -204,19 +282,21 @@ export default function PrintSheetHistoryPanel({
     if (!viewingLog) return;
     setExportingKind("PDF");
     try {
-      const includeArtwork = viewingLog.content_mode !== "cutout";
+      const includeArtwork = modalContent !== "cutout";
       const artwork = includeArtwork ? await buildCleanArtworkData(viewingLog) : null;
       const pdfBlob = await generateCutContourPdfBlob({
         contoursPerSlot: modalContoursRef.current,
         artworkPngBytes: artwork?.pngBytes || null,
-        backgroundMode: (viewingLog.background_mode as BackgroundMode) || "transparent",
+        backgroundMode: modalBg,
         includeArtwork,
         strokeWidthMm: viewingLog.stroke_width_mm ?? 0.35,
       });
+      const slug = slugify(viewingLog.title || `sheet-${viewingLog.sheet_count}`);
       triggerBlobDownload(
         pdfBlob,
-        `dott-a3-${viewingLog.sheet_count}stickers-${includeArtwork ? "print-and-cut" : "cutcontour-only"}.pdf`
+        `dott-${slug}-${viewingLog.sheet_count}stickers-${includeArtwork ? "print-and-cut" : "cutcontour-only"}-${modalBg}.pdf`
       );
+      await recordRedownload(viewingLog, formatVariantTag(viewingLog, "PDF"));
     } finally {
       setExportingKind(null);
     }
@@ -226,31 +306,35 @@ export default function PrintSheetHistoryPanel({
     if (!viewingLog) return;
     setExportingKind("SVG");
     try {
-      const includeArtwork = viewingLog.content_mode !== "cutout";
+      const includeArtwork = modalContent !== "cutout";
       const artwork = includeArtwork ? await buildCleanArtworkData(viewingLog) : null;
       const svgBlob = generatePlotterSvgBlob({
         contoursPerSlot: modalContoursRef.current,
         artworkDataUrl: artwork?.dataUrl || null,
-        backgroundMode: (viewingLog.background_mode as BackgroundMode) || "transparent",
+        backgroundMode: modalBg,
         includeArtwork,
-        strokeColor: viewingLog.stroke_color || "#FF00FF",
+        strokeColor: CUTCONTOUR_COLOR,
         strokeWidthMm: viewingLog.stroke_width_mm ?? 0.35,
       });
+      const slug = slugify(viewingLog.title || `sheet-${viewingLog.sheet_count}`);
       triggerBlobDownload(
         svgBlob,
-        `dott-a3-${viewingLog.sheet_count}stickers-${includeArtwork ? "print-and-cut" : "cutcontour-only"}.svg`
+        `dott-${slug}-${viewingLog.sheet_count}stickers-${includeArtwork ? "print-and-cut" : "cutcontour-only"}.svg`
       );
+      await recordRedownload(viewingLog, formatVariantTag(viewingLog, "SVG"));
     } finally {
       setExportingKind(null);
     }
   };
 
-  const handleModalDownloadDxf = () => {
+  const handleModalDownloadDxf = async () => {
     if (!viewingLog) return;
     setExportingKind("DXF");
     try {
       const dxfBlob = generatePlotterDxfBlob(modalContoursRef.current);
-      triggerBlobDownload(dxfBlob, `dott-a3-${viewingLog.sheet_count}stickers-cutcontour.dxf`);
+      const slug = slugify(viewingLog.title || `sheet-${viewingLog.sheet_count}`);
+      triggerBlobDownload(dxfBlob, `dott-${slug}-${viewingLog.sheet_count}stickers-cutcontour.dxf`);
+      await recordRedownload(viewingLog, formatVariantTag(viewingLog, "DXF"));
     } finally {
       setExportingKind(null);
     }
@@ -258,13 +342,13 @@ export default function PrintSheetHistoryPanel({
 
   if (logs.length === 0) {
     return (
-      <div className="bg-[#111] border border-white/10 p-8 text-center">
+      <div className="bg-[#111] border border-white/10 p-6 sm:p-8 text-center">
         <Printer className="w-8 h-8 text-white/25 mx-auto mb-3" />
         <div className="text-sm font-mono font-bold text-white/70 mb-1">
           NO GENERATED STICKER SHEETS IN LOG YET
         </div>
         <p className="text-xs font-mono text-white/40">
-          Pick 25 or 35 stickers in Print Studio and save/export a sheet to record it here.
+          Pick 25 or 35 stickers in Print Studio, enter a sheet name, and download any format to record it here.
         </p>
       </div>
     );
@@ -274,10 +358,13 @@ export default function PrintSheetHistoryPanel({
     <div className="space-y-3">
       {visibleLogs.map((log) => {
         const items = resolveLogStickers(log);
+        const dlHistory = parseDownloadHistory(log.download_history);
+        const dlCount = Math.max(log.download_count || 0, dlHistory.length, 1);
+
         return (
           <div
             key={log.id}
-            className="bg-[#111] border border-white/15 hover:border-white/30 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 transition-colors"
+            className="bg-[#111] border border-white/15 hover:border-white/30 p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 transition-colors"
           >
             {/* Left Info & Mini Thumb Strip */}
             <div className="space-y-2 min-w-0 flex-1">
@@ -285,22 +372,29 @@ export default function PrintSheetHistoryPanel({
                 <span className="bg-[#b4ff39] text-black font-mono font-black text-[10px] px-2 py-0.5">
                   {log.sheet_count} STICKERS
                 </span>
-                <span className="text-xs font-mono font-bold text-white">
+                <span className="text-xs sm:text-sm font-mono font-bold text-white break-words">
                   {log.title || `A3 ${log.sheet_count}-Sticker Batch`}
                 </span>
-                <span className="text-[10px] font-mono text-[#b4ff39]/80 bg-black border border-white/10 px-2 py-0.5">
-                  CREATED: {formatIstDateTime(log.created_at)}
+                <span className="inline-flex items-center gap-1 text-[10px] font-mono text-white/60 bg-black border border-white/15 px-2 py-0.5">
+                  <Lock className="w-2.5 h-2.5 text-[#b4ff39]" /> LOCKED
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono text-white/60">
-                <span className="bg-black border border-white/15 px-2 py-0.5">
+              <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono">
+                <span className="text-[#b4ff39]/90 bg-black border border-white/10 px-2 py-0.5">
+                  CREATED: {formatIstDateTime(log.created_at)}
+                </span>
+                <span className="text-white bg-white/10 border border-white/20 px-2 py-0.5 font-bold">
+                  DOWNLOADED: {dlCount} {dlCount === 1 ? "TIME" : "TIMES"}
+                </span>
+                <span className="bg-black border border-white/15 text-white/60 px-2 py-0.5">
                   BLEED: {log.offset_mm === 0 ? "0mm" : `+${log.offset_mm}mm`}
                 </span>
-                {log.auto_rotate_fit && (
-                  <span className="bg-black border border-white/15 px-2 py-0.5">AUTO-ROTATE</span>
-                )}
-                {(log.export_format || "SAVED")
+              </div>
+
+              {/* Downloaded Variants */}
+              <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+                {(log.export_format || "")
                   .split("|")
                   .map((item) => item.trim())
                   .filter(Boolean)
@@ -314,8 +408,20 @@ export default function PrintSheetHistoryPanel({
                   ))}
               </div>
 
-              {/* Thumbnail Strip (first 10 stickers + remaining count) */}
-              <div className="flex items-center gap-1.5 pt-1 overflow-x-auto">
+              {/* Recent download timestamps */}
+              {dlHistory.length > 0 && (
+                <div className="text-[10px] font-mono text-white/45 flex items-center gap-1.5 flex-wrap">
+                  <Clock className="w-3 h-3 text-white/40 shrink-0" />
+                  <span>
+                    LAST DOWNLOADED:{" "}
+                    {formatIstDateTime(dlHistory[dlHistory.length - 1].downloaded_at)} (
+                    {dlHistory[dlHistory.length - 1].format})
+                  </span>
+                </div>
+              )}
+
+              {/* Thumbnail Strip */}
+              <div className="flex items-center gap-1.5 pt-1 overflow-x-auto pb-1">
                 {items.slice(0, 10).map((s, idx) => (
                   <div
                     key={`${log.id}-${s.id}-${idx}`}
@@ -326,7 +432,7 @@ export default function PrintSheetHistoryPanel({
                   </div>
                 ))}
                 {items.length > 10 && (
-                  <span className="text-[10px] font-mono text-white/45 px-2">
+                  <span className="text-[10px] font-mono text-white/45 px-2 shrink-0">
                     +{items.length - 10} more
                   </span>
                 )}
@@ -337,8 +443,8 @@ export default function PrintSheetHistoryPanel({
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={() => setViewingLog(log)}
-                className="bg-[#b4ff39] hover:bg-white text-black font-mono font-black text-[11px] px-3.5 py-2 flex items-center gap-1.5 cursor-pointer transition-colors"
+                onClick={() => openViewerModal(log)}
+                className="flex-1 sm:flex-initial justify-center bg-[#b4ff39] hover:bg-white text-black font-mono font-black text-[11px] px-3.5 py-2 flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 <Eye className="w-3.5 h-3.5" />
                 <span>VIEW &amp; DOWNLOAD</span>
@@ -348,15 +454,15 @@ export default function PrintSheetHistoryPanel({
                 <button
                   type="button"
                   onClick={() => onSelectLogForStudio(log)}
-                  className="bg-black hover:bg-white/10 border border-white/25 text-white font-mono text-[11px] px-3 py-2 flex items-center gap-1.5 cursor-pointer transition-colors"
+                  className="flex-1 sm:flex-initial justify-center bg-black hover:bg-white/10 border border-white/25 text-white font-mono text-[11px] px-3 py-2 flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
-                  <span>EDIT IN STUDIO</span>
+                  <span>RE-OPEN IN STUDIO</span>
                 </button>
               ) : (
                 <Link
                   href={`/admin/print-studio?logId=${log.id}`}
-                  className="bg-black hover:bg-white/10 border border-white/25 text-white font-mono text-[11px] px-3 py-2 flex items-center gap-1.5 transition-colors"
+                  className="flex-1 sm:flex-initial justify-center bg-black hover:bg-white/10 border border-white/25 text-white font-mono text-[11px] px-3 py-2 flex items-center gap-1.5 transition-colors"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
                   <span>OPEN IN STUDIO</span>
@@ -369,44 +475,46 @@ export default function PrintSheetHistoryPanel({
 
       {/* ================= VIEW & RE-DOWNLOAD MODAL ================= */}
       {viewingLog && (
-        <div className="fixed inset-0 z-[9999] bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6">
-          <div className="bg-[#0f0f11] border border-white/20 w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+        <div className="fixed inset-0 z-[9999] bg-black/85 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-6">
+          <div className="bg-[#0f0f11] border border-white/20 w-full max-w-5xl max-h-[94vh] flex flex-col overflow-hidden shadow-2xl">
             <canvas ref={modalCanvasRef} className="hidden" />
 
             {/* Modal Header */}
-            <div className="px-5 py-4 bg-black border-b border-white/15 flex items-center justify-between gap-4">
-              <div>
-                <div className="flex items-center gap-2">
+            <div className="px-4 sm:px-5 py-3.5 sm:py-4 bg-black border-b border-white/15 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="bg-[#b4ff39] text-black font-mono font-black text-[10px] px-2 py-0.5">
                     {viewingLog.sheet_count} STICKERS
                   </span>
-                  <h3 className="font-display font-bold text-base sm:text-lg text-white">
+                  <h3 className="font-display font-bold text-sm sm:text-lg text-white truncate">
                     {viewingLog.title || `A3 ${viewingLog.sheet_count}-Sticker Batch`}
                   </h3>
+                  <span className="text-[10px] font-mono text-white/60 bg-white/10 px-2 py-0.5">
+                    {Math.max(viewingLog.download_count || 0, parseDownloadHistory(viewingLog.download_history).length, 1)}× DOWNLOADED
+                  </span>
                 </div>
-                <p className="text-[11px] font-mono text-white/50 mt-0.5">
-                  CREATED: {formatIstDateTime(viewingLog.created_at)} · BG: {viewingLog.background_mode.toUpperCase()} ·
-                  MODE: {viewingLog.content_mode.toUpperCase()} · BLEED:{" "}
-                  {viewingLog.offset_mm === 0 ? "0mm" : `+${viewingLog.offset_mm}mm`}
+                <p className="text-[10px] sm:text-[11px] font-mono text-white/50 mt-0.5">
+                  CREATED: {formatIstDateTime(viewingLog.created_at)} · BLEED:{" "}
+                  {viewingLog.offset_mm === 0 ? "0mm" : `+${viewingLog.offset_mm}mm`} · STICKERS LOCKED
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setViewingLog(null)}
-                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white cursor-pointer"
+                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Modal Body */}
-            <div className="flex-1 overflow-y-auto p-4 sm:p-6 grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+            <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
               {/* Preview Sheet Image */}
-              <div className="md:col-span-7 flex flex-col items-center">
+              <div className="md:col-span-6 flex flex-col items-center">
                 <div
-                  className="relative w-full max-w-[430px] aspect-[3508/4961] border border-white/25 overflow-hidden flex items-center justify-center"
+                  className="relative w-full max-w-[420px] aspect-[3508/4961] border border-white/25 overflow-hidden flex items-center justify-center"
                   style={
-                    viewingLog.background_mode === "transparent"
+                    modalBg === "transparent"
                       ? {
                           backgroundImage:
                             "linear-gradient(45deg, #1b1b1e 25%, transparent 25%), linear-gradient(-45deg, #1b1b1e 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #1b1b1e 75%), linear-gradient(-45deg, transparent 75%, #1b1b1e 75%)",
@@ -414,7 +522,7 @@ export default function PrintSheetHistoryPanel({
                           backgroundPosition: "0 0, 0 10px, 10px -10px, -10px 0",
                           backgroundColor: "#26262a",
                         }
-                      : viewingLog.background_mode === "white"
+                      : modalBg === "white"
                         ? { backgroundColor: "#FFFFFF" }
                         : { backgroundColor: "#000000" }
                   }
@@ -435,11 +543,55 @@ export default function PrintSheetHistoryPanel({
                 </div>
               </div>
 
-              {/* Right Re-Download & Sticker List */}
-              <div className="md:col-span-5 space-y-4">
-                <div className="bg-[#141416] border border-white/15 p-4 space-y-2.5">
+              {/* Right Re-Download, Mode Selector & Audit Log */}
+              <div className="md:col-span-6 space-y-4">
+                <div className="bg-[#141416] border border-white/15 p-3.5 space-y-3">
                   <div className="text-[11px] font-mono font-bold text-[#b4ff39] tracking-wider">
-                    RE-DOWNLOAD THIS SHEET
+                    SELECT FORMAT OPTIONS TO RE-DOWNLOAD
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5 text-[10px] font-mono">
+                    {(
+                      [
+                        ["stickers", "STICKERS"],
+                        ["cutout", "CUTOUT ONLY"],
+                        ["both", "BOTH"],
+                      ] as const
+                    ).map(([m, label]) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setModalContent(m)}
+                        className={`py-1.5 border font-bold cursor-pointer ${
+                          modalContent === m
+                            ? "bg-[#b4ff39] text-black border-[#b4ff39]"
+                            : "bg-black text-white/70 border-white/15"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5 text-[10px] font-mono">
+                    {(
+                      [
+                        ["transparent", "TRANSPARENT"],
+                        ["white", "WHITE BG"],
+                        ["black", "BLACK BG"],
+                      ] as const
+                    ).map(([b, label]) => (
+                      <button
+                        key={b}
+                        type="button"
+                        onClick={() => setModalBg(b)}
+                        className={`py-1.5 border font-bold cursor-pointer ${
+                          modalBg === b
+                            ? "bg-white text-black border-white"
+                            : "bg-black text-white/70 border-white/15"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
                   </div>
 
                   <button
@@ -475,7 +627,7 @@ export default function PrintSheetHistoryPanel({
                     className="w-full bg-black hover:bg-white/10 border border-white/25 text-white font-mono text-xs px-3.5 py-2 flex items-center justify-between cursor-pointer"
                   >
                     <span className="flex items-center gap-2">
-                      <FileCode2 className="w-4 h-4 text-[#b4ff39]" />
+                      <FileCode2 className="w-4 h-4 text-[#FF00FF]" />
                       <span>{exportingKind === "SVG" ? "EXPORTING..." : "Plotter SVG (.svg)"}</span>
                     </span>
                     <Download className="w-3.5 h-3.5 text-white/60" />
@@ -495,12 +647,36 @@ export default function PrintSheetHistoryPanel({
                   </button>
                 </div>
 
-                {/* Included Stickers List */}
+                {/* Download Timestamp History */}
                 <div className="bg-[#141416] border border-white/15 p-3">
-                  <div className="text-[10px] font-mono text-white/50 mb-2">
-                    STICKERS ON THIS SHEET ({resolveLogStickers(viewingLog).length})
+                  <div className="text-[10px] font-mono font-bold text-[#b4ff39] mb-2">
+                    DOWNLOAD HISTORY ({parseDownloadHistory(viewingLog.download_history).length || viewingLog.download_count || 1})
                   </div>
-                  <div className="max-h-52 overflow-y-auto space-y-1.5 pr-1">
+                  <div className="max-h-36 overflow-y-auto space-y-1.5 pr-1">
+                    {parseDownloadHistory(viewingLog.download_history)
+                      .slice()
+                      .reverse()
+                      .map((entry, idx, arr) => (
+                        <div
+                          key={`${entry.downloaded_at}-${idx}`}
+                          className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono bg-black/60 px-2.5 py-1.5 border border-white/10"
+                        >
+                          <span className="text-white font-bold">
+                            #{arr.length - idx} · {entry.format}
+                          </span>
+                          <span className="text-white/50">{formatIstDateTime(entry.downloaded_at)}</span>
+                        </div>
+                      ))}
+                  </div>
+                </div>
+
+                {/* Locked Stickers List */}
+                <div className="bg-[#141416] border border-white/15 p-3">
+                  <div className="text-[10px] font-mono text-white/50 mb-2 flex items-center gap-1.5">
+                    <Lock className="w-3 h-3 text-[#b4ff39]" />
+                    <span>LOCKED STICKERS ON THIS SHEET ({resolveLogStickers(viewingLog).length})</span>
+                  </div>
+                  <div className="max-h-40 overflow-y-auto space-y-1.5 pr-1">
                     {resolveLogStickers(viewingLog).map((s, idx) => (
                       <div
                         key={`${s.id}-${idx}`}

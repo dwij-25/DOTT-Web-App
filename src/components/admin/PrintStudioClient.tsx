@@ -11,6 +11,7 @@ import {
   FileText,
   History,
   Layers,
+  Lock,
   Plus,
   Printer,
   RefreshCw,
@@ -20,7 +21,10 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import PrintSheetHistoryPanel, { PrintSheetLogRecord } from "./PrintSheetHistoryPanel";
+import PrintSheetHistoryPanel, {
+  CUTCONTOUR_COLOR,
+  PrintSheetLogRecord,
+} from "./PrintSheetHistoryPanel";
 import {
   BackgroundMode,
   ContentMode,
@@ -111,7 +115,6 @@ export default function PrintStudioClient({
     (initialLog?.background_mode as BackgroundMode) || "transparent"
   );
   const [offsetMm, setOffsetMm] = useState<number>(initialLog?.offset_mm ?? 0.5);
-  const [strokeColor, setStrokeColor] = useState<string>(initialLog?.stroke_color || "#FF00FF");
   const [strokeWidthMm, setStrokeWidthMm] = useState<number>(initialLog?.stroke_width_mm ?? 0.35);
   const [autoRotateFit, setAutoRotateFit] = useState<boolean>(
     Boolean(initialLog?.auto_rotate_fit)
@@ -304,7 +307,7 @@ export default function PrintStudioClient({
       background_mode: backgroundMode,
       content_mode: contentMode,
       offset_mm: offsetMm,
-      stroke_color: strokeColor,
+      stroke_color: CUTCONTOUR_COLOR,
       stroke_width_mm: strokeWidthMm,
       auto_rotate_fit: autoRotateFit,
       export_format: exportFormat,
@@ -342,13 +345,20 @@ export default function PrintStudioClient({
     setBackgroundMode((log.background_mode as BackgroundMode) || "transparent");
     setContentMode((log.content_mode as ContentMode) || "stickers");
     setOffsetMm(log.offset_mm ?? 0.5);
-    setStrokeColor(log.stroke_color || "#FF00FF");
     setStrokeWidthMm(log.stroke_width_mm ?? 0.35);
     setAutoRotateFit(Boolean(log.auto_rotate_fit));
     setSheetTitle(log.title || "");
     setSheetNameError(null);
     setActiveLogId(log.id);
     setStage("STUDIO");
+  };
+
+  const startNewSheet = () => {
+    setActiveLogId(null);
+    setSelectedStickers([]);
+    setSheetTitle("");
+    setSheetNameError(null);
+    setStage("SELECT");
   };
 
   const handleSaveSelectionAndBuild = () => {
@@ -382,7 +392,7 @@ export default function PrintStudioClient({
         backgroundMode,
         contentMode,
         offsetMm,
-        strokeColor,
+        strokeColor: CUTCONTOUR_COLOR,
         strokeWidthMm,
         autoRotateFit,
         cachedImages: imageCacheRef.current,
@@ -400,7 +410,7 @@ export default function PrintStudioClient({
     return () => {
       cancelled = true;
     };
-  }, [stage, targetCount, selectedStickers, backgroundMode, contentMode, offsetMm, strokeColor, strokeWidthMm, autoRotateFit]);
+  }, [stage, targetCount, selectedStickers, backgroundMode, contentMode, offsetMm, strokeWidthMm, autoRotateFit]);
 
   const buildCleanArtworkCanvasData = async (): Promise<{
     pngBytes: Uint8Array;
@@ -414,7 +424,7 @@ export default function PrintStudioClient({
       backgroundMode,
       contentMode: "stickers",
       offsetMm,
-      strokeColor,
+      strokeColor: CUTCONTOUR_COLOR,
       strokeWidthMm,
       autoRotateFit,
       cachedImages: imageCacheRef.current,
@@ -483,7 +493,7 @@ export default function PrintStudioClient({
         artworkDataUrl: artwork?.dataUrl || null,
         backgroundMode,
         includeArtwork,
-        strokeColor,
+        strokeColor: CUTCONTOUR_COLOR,
         strokeWidthMm,
       });
       triggerBlobDownload(
@@ -574,40 +584,45 @@ export default function PrintStudioClient({
             logs={sheetLogs}
             stickers={stickers}
             onSelectLogForStudio={loadLogIntoStudio}
+            onLogUpdated={(updated) =>
+              setSheetLogs((prev) => prev.map((l) => (l.id === updated.id ? updated : l)))
+            }
           />
         </div>
       </div>
     );
   }
 
+  const activeLogRecord = activeLogId ? sheetLogs.find((l) => l.id === activeLogId) || null : null;
+
   return (
-    <div className="space-y-6 pb-20">
+    <div className="space-y-5 sm:space-y-6 pb-20 min-w-0">
       {/* Studio Header Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 bg-[#111] border border-white/15 p-4">
-        <div className="flex items-center gap-4">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[#111] border border-white/15 p-3.5 sm:p-4">
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
           <Link
             href="/admin"
-            className="border border-white/20 hover:border-white text-white/70 hover:text-white px-3 py-2 text-xs font-mono flex items-center gap-1.5 transition-colors"
+            className="border border-white/20 hover:border-white text-white/70 hover:text-white px-2.5 sm:px-3 py-2 text-xs font-mono flex items-center gap-1.5 transition-colors shrink-0"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>ADMIN</span>
           </Link>
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <Printer className="w-4 h-4 text-[#b4ff39]" />
-              <h2 className="font-display font-black text-lg sm:text-xl tracking-wide">
-                PRINT STUDIO — {targetCount} STICKERS A3 SHEET
+              <Printer className="w-4 h-4 text-[#b4ff39] shrink-0" />
+              <h2 className="font-display font-black text-base sm:text-xl tracking-wide truncate">
+                PRINT STUDIO — {targetCount} STICKERS A3
               </h2>
             </div>
-            <p className="text-[11px] font-mono text-white/50">
+            <p className="text-[10px] sm:text-[11px] font-mono text-white/50 break-words">
               Max A3 (297×420 mm @ 300 DPI) · 5×{targetCount === 25 ? 5 : 7} ·{" "}
-              {getSheetLayout(targetCount).cellWMm.toFixed(1)}×{getSheetLayout(targetCount).cellHMm.toFixed(1)} mm cells · 7.5 mm sticker gap · ≥0.5 mm cut clearance · No grid lines
+              {getSheetLayout(targetCount).cellWMm.toFixed(1)}×{getSheetLayout(targetCount).cellHMm.toFixed(1)} mm · 7.5 mm gap · CutContour
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] font-mono text-white/40 uppercase mr-1">Sheet Mode:</span>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <span className="text-[10px] font-mono text-white/40 uppercase mr-1">Mode:</span>
           {([25, 35] as const).map((cnt) => (
             <button
               key={cnt}
@@ -626,24 +641,31 @@ export default function PrintStudioClient({
       </div>
 
       {/* Stage Stepper */}
-      <div className="flex flex-wrap items-center gap-3 text-xs font-mono">
-        <button
-          type="button"
-          onClick={() => setStage("SELECT")}
-          className={`px-4 py-2 border transition-colors cursor-pointer ${
-            stage === "SELECT"
-              ? "bg-white text-black border-white font-bold"
-              : "bg-[#111] text-white/70 border-white/20 hover:text-white"
-          }`}
-        >
-          1. PICK {targetCount} STICKERS ({selectedStickers.length}/{targetCount})
-        </button>
-        <span className="text-white/30">→</span>
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs font-mono">
+        {activeLogId ? (
+          <div className="px-3.5 py-2 border border-[#b4ff39]/40 bg-[#b4ff39]/10 text-[#b4ff39] flex items-center gap-1.5 font-bold">
+            <Lock className="w-3.5 h-3.5 shrink-0" />
+            <span>1. STICKERS LOCKED IN LOG</span>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setStage("SELECT")}
+            className={`px-3.5 sm:px-4 py-2 border transition-colors cursor-pointer ${
+              stage === "SELECT"
+                ? "bg-white text-black border-white font-bold"
+                : "bg-[#111] text-white/70 border-white/20 hover:text-white"
+            }`}
+          >
+            1. PICK {targetCount} STICKERS ({selectedStickers.length}/{targetCount})
+          </button>
+        )}
+        <span className="text-white/30 hidden sm:inline">→</span>
         <button
           type="button"
           disabled={selectedStickers.length !== targetCount}
           onClick={handleSaveSelectionAndBuild}
-          className={`px-4 py-2 border transition-colors ${
+          className={`px-3.5 sm:px-4 py-2 border transition-colors ${
             stage === "STUDIO"
               ? "bg-[#b4ff39] text-black border-[#b4ff39] font-bold cursor-pointer"
               : selectedStickers.length === targetCount
@@ -651,12 +673,21 @@ export default function PrintStudioClient({
                 : "bg-[#111] text-white/30 border-white/10 cursor-not-allowed"
           }`}
         >
-          2. SHEET STUDIO &amp; CUTOUT EXPORTS
+          2. SHEET STUDIO &amp; DOWNLOADS
         </button>
+        {activeLogId && (
+          <button
+            type="button"
+            onClick={startNewSheet}
+            className="px-3.5 py-2 border border-white/25 bg-black hover:bg-white hover:text-black text-white font-bold transition-colors cursor-pointer"
+          >
+            + START NEW SHEET
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setStage("HISTORY")}
-          className={`ml-auto px-4 py-2 border transition-colors flex items-center gap-2 cursor-pointer ${
+          className={`sm:ml-auto w-full sm:w-auto justify-center px-3.5 sm:px-4 py-2 border transition-colors flex items-center gap-2 cursor-pointer ${
             stage === "HISTORY"
               ? "bg-[#b4ff39] text-black border-[#b4ff39] font-bold"
               : "bg-[#111] text-white/80 border-white/20 hover:border-[#b4ff39] hover:text-[#b4ff39]"
@@ -898,16 +929,23 @@ export default function PrintStudioClient({
           <canvas ref={mainCanvasRef} className="hidden" />
 
           {/* Left: High-Res A3 Preview */}
-          <div className="lg:col-span-7 bg-[#111] border border-white/15 p-4 flex flex-col items-center">
+          <div className="lg:col-span-7 bg-[#111] border border-white/15 p-3 sm:p-4 flex flex-col items-center min-w-0">
             <div className="w-full flex flex-wrap items-center justify-between gap-2 mb-3 text-xs font-mono">
-              <button
-                type="button"
-                onClick={() => setStage("SELECT")}
-                className="text-white/70 hover:text-[#b4ff39] flex items-center gap-1.5 cursor-pointer"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" /> EDIT SELECTION ({selectedStickers.length})
-              </button>
-              <span className="text-white/40 text-[11px]">
+              {activeLogId ? (
+                <span className="text-[#b4ff39] flex items-center gap-1.5 font-bold">
+                  <Lock className="w-3.5 h-3.5" />
+                  <span>STICKERS LOCKED ({selectedStickers.length})</span>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setStage("SELECT")}
+                  className="text-white/70 hover:text-[#b4ff39] flex items-center gap-1.5 cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" /> EDIT SELECTION ({selectedStickers.length})
+                </button>
+              )}
+              <span className="text-white/40 text-[10px] sm:text-[11px]">
                 NO GRID LINES · 3508×4961 px (A3 300 DPI)
               </span>
             </div>
@@ -948,20 +986,23 @@ export default function PrintStudioClient({
           </div>
 
           {/* Right: Options & Plotter Export Formats */}
-          <div className="lg:col-span-5 space-y-4">
-            {/* Mandatory Sheet Name (auto-saved when downloaded) */}
+          <div className="lg:col-span-5 space-y-4 min-w-0">
+            {/* Mandatory Sheet Name (auto-saved & locked on first download) */}
             <div className="bg-[#111] border border-white/15 p-3.5 space-y-2">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="text-[10px] font-mono font-bold text-white/80 tracking-wider">
                   SHEET NAME <span className="text-red-400">* REQUIRED TO DOWNLOAD</span>
                 </label>
-                {activeLogId && (
-                  <span className="text-[10px] font-mono text-[#b4ff39]">✓ AUTO-LOGGED</span>
+                {activeLogRecord && (
+                  <span className="text-[10px] font-mono text-[#b4ff39] font-bold">
+                    ✓ LOGGED · {activeLogRecord.download_count || 1}× DOWNLOADED
+                  </span>
                 )}
               </div>
               <input
                 ref={stage2NameInputRef}
                 type="text"
+                readOnly={Boolean(activeLogId)}
                 value={sheetTitle}
                 onChange={(e) => {
                   setSheetTitle(e.target.value);
@@ -969,16 +1010,20 @@ export default function PrintStudioClient({
                 }}
                 placeholder={`Enter sheet name (e.g. A3 ${targetCount} Drop #1)...`}
                 className={`w-full bg-black border outline-none px-3 py-2 text-xs font-mono text-white ${
-                  sheetNameError && !sheetTitle.trim()
-                    ? "border-red-500"
-                    : "border-white/25 focus:border-[#b4ff39]"
+                  activeLogId
+                    ? "border-[#b4ff39]/40 text-white/80 cursor-not-allowed"
+                    : sheetNameError && !sheetTitle.trim()
+                      ? "border-red-500"
+                      : "border-white/25 focus:border-[#b4ff39]"
                 }`}
               />
               {sheetNameError && (
                 <div className="text-[11px] font-mono text-red-400">{sheetNameError}</div>
               )}
               <div className="text-[10px] font-mono text-white/40">
-                Automatically recorded to Generated Sheets Log on any download (tracks all exported options in one entry).
+                {activeLogId
+                  ? "Batch stickers & name are locked in Generated Sheets Log. Re-download any format below — each download timestamp is recorded."
+                  : "Generates one permanent log entry on first download; subsequent downloads add timestamps & variants to that log."}
               </div>
             </div>
 
@@ -1119,35 +1164,9 @@ export default function PrintStudioClient({
                 </button>
               </div>
 
-              <div>
-                <div className="text-[10px] font-mono text-white/45 mb-1.5">
-                  OUTLINE PREVIEW / SVG COLOR
-                </div>
-                <div className="flex items-center gap-2">
-                  {[
-                    ["#FF00FF", "CutContour Magenta"],
-                    ["#000000", "Black"],
-                    ["#FFFFFF", "White"],
-                    ["#B4FF39", "Neon"],
-                  ].map(([hex, label]) => (
-                    <button
-                      key={hex}
-                      type="button"
-                      onClick={() => setStrokeColor(hex)}
-                      className={`px-2.5 py-1.5 border text-[10px] font-mono flex items-center gap-1.5 cursor-pointer ${
-                        strokeColor === hex
-                          ? "border-[#b4ff39] bg-white/10 text-white font-bold"
-                          : "border-white/15 bg-black text-white/60"
-                      }`}
-                    >
-                      <span
-                        className="w-3 h-3 rounded-full border border-white/30 inline-block"
-                        style={{ backgroundColor: hex }}
-                      />
-                      <span>{label.split(" ")[0]}</span>
-                    </button>
-                  ))}
-                </div>
+              <div className="text-[10px] font-mono text-white/45 flex items-center gap-2 pt-1">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#FF00FF] inline-block shrink-0" />
+                <span>CUTOUT VECTOR STROKE: FIXED SPOT COLOR CUTCONTOUR (#FF00FF)</span>
               </div>
             </div>
 
@@ -1273,7 +1292,7 @@ export default function PrintStudioClient({
             </div>
             <button
               type="button"
-              onClick={() => setStage("SELECT")}
+              onClick={startNewSheet}
               className="bg-[#b4ff39] hover:bg-white text-black font-mono font-black text-xs px-4 py-2 cursor-pointer"
             >
               + CREATE NEW SHEET
@@ -1283,6 +1302,9 @@ export default function PrintStudioClient({
             logs={sheetLogs}
             stickers={stickers}
             onSelectLogForStudio={loadLogIntoStudio}
+            onLogUpdated={(updated) =>
+              setSheetLogs((prev) => prev.map((l) => (l.id === updated.id ? updated : l)))
+            }
           />
         </div>
       )}
