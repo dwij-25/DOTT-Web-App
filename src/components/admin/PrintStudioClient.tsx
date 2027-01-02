@@ -9,16 +9,19 @@ import {
   Download,
   FileCode2,
   FileText,
+  History,
   Layers,
   Plus,
   Printer,
   RefreshCw,
+  Save,
   Scissors,
   Search,
   Shuffle,
   Trash2,
   X,
 } from "lucide-react";
+import PrintSheetHistoryPanel, { PrintSheetLogRecord } from "./PrintSheetHistoryPanel";
 import {
   BackgroundMode,
   ContentMode,
@@ -46,6 +49,8 @@ export interface StudioSticker {
 interface PrintStudioClientProps {
   stickers: StudioSticker[];
   initialCount: SheetCount | null;
+  initialLogs?: PrintSheetLogRecord[];
+  initialLog?: PrintSheetLogRecord | null;
 }
 
 const STORAGE_KEY_PREFIX = "dott_print_studio_selection_v1_";
@@ -64,11 +69,22 @@ function triggerBlobDownload(blob: Blob, filename: string) {
 export default function PrintStudioClient({
   stickers,
   initialCount,
+  initialLogs = [],
+  initialLog = null,
 }: PrintStudioClientProps) {
   const router = useRouter();
 
-  const [targetCount, setTargetCount] = useState<SheetCount | null>(initialCount);
-  const [stage, setStage] = useState<"SELECT" | "STUDIO">("SELECT");
+  const resolvedStartCount: SheetCount | null = initialLog
+    ? ((initialLog.sheet_count === 25 ? 25 : 35) as SheetCount)
+    : initialCount;
+
+  const [targetCount, setTargetCount] = useState<SheetCount | null>(resolvedStartCount);
+  const [stage, setStage] = useState<"SELECT" | "STUDIO" | "HISTORY">(
+    initialLog ? "STUDIO" : "SELECT"
+  );
+  const [sheetLogs, setSheetLogs] = useState<PrintSheetLogRecord[]>(initialLogs);
+  const [activeLogId, setActiveLogId] = useState<string | null>(initialLog?.id || null);
+  const [sheetTitle, setSheetTitle] = useState<string>(initialLog?.title || "");
 
   // Sticker database filtering
   const [searchQuery, setSearchQuery] = useState("");
@@ -77,16 +93,32 @@ export default function PrintStudioClient({
   >("ALL");
   const [includeInactive, setIncludeInactive] = useState(false);
 
+  const initialSelection = useMemo(() => {
+    if (!initialLog) return [];
+    const byId = new Map(stickers.map((s) => [s.id, s]));
+    return initialLog.sticker_ids
+      .map((id) => byId.get(id))
+      .filter((s): s is StudioSticker => Boolean(s));
+  }, [initialLog, stickers]);
+
   // Ordered selection list (supports up to targetCount items, including intentional duplicates via +)
-  const [selectedStickers, setSelectedStickers] = useState<StudioSticker[]>([]);
+  const [selectedStickers, setSelectedStickers] = useState<StudioSticker[]>(initialSelection);
 
   // Stage 2: Sheet appearance & cutout border controls
-  const [contentMode, setContentMode] = useState<ContentMode>("stickers");
-  const [backgroundMode, setBackgroundMode] = useState<BackgroundMode>("transparent");
-  const [offsetMm, setOffsetMm] = useState<number>(0);
-  const [strokeColor, setStrokeColor] = useState<string>("#FF00FF");
-  const [strokeWidthMm, setStrokeWidthMm] = useState<number>(0.35);
-  const [autoRotateFit, setAutoRotateFit] = useState<boolean>(false);
+  const [contentMode, setContentMode] = useState<ContentMode>(
+    (initialLog?.content_mode as ContentMode) || "stickers"
+  );
+  const [backgroundMode, setBackgroundMode] = useState<BackgroundMode>(
+    (initialLog?.background_mode as BackgroundMode) || "transparent"
+  );
+  const [offsetMm, setOffsetMm] = useState<number>(initialLog?.offset_mm ?? 0.5);
+  const [strokeColor, setStrokeColor] = useState<string>(initialLog?.stroke_color || "#FF00FF");
+  const [strokeWidthMm, setStrokeWidthMm] = useState<number>(initialLog?.stroke_width_mm ?? 0.35);
+  const [autoRotateFit, setAutoRotateFit] = useState<boolean>(
+    Boolean(initialLog?.auto_rotate_fit)
+  );
+
+  const skipInitialRestoreRef = useRef<boolean>(Boolean(initialLog));
 
   const [isRendering, setIsRendering] = useState(false);
   const [exportingKind, setExportingKind] = useState<string | null>(null);
@@ -109,6 +141,12 @@ export default function PrintStudioClient({
   // Restore saved selection for current count mode if available
   useEffect(() => {
     if (!targetCount) return;
+    if (skipInitialRestoreRef.current) {
+      skipInitialRestoreRef.current = false;
+      return;
+    }
+    setActiveLogId(null);
+    setSheetTitle("");
     try {
       const raw = localStorage.getItem(`${STORAGE_KEY_PREFIX}${targetCount}`);
       if (raw) {
@@ -216,7 +254,61 @@ export default function PrintStudioClient({
     setSelectedStickers((prev) => [...prev, ...additions].slice(0, targetCount));
   };
 
-  const handleSaveSelectionAndBuild = () => {
+  const syncSheetLog = async (exportFormat: string, forceNew = false) => {
+    if (!targetCount || selectedStickers.length === 0) return;
+    const payload = {
+      id: !forceNew ? activeLogId : undefined,
+      title: sheetTitle.trim() || `A3 ${targetCount}-Sticker Sheet`,
+      sheet_count: targetCount,
+      sticker_ids: selectedStickers.map((s) => s.id),
+      background_mode: backgroundMode,
+      content_mode: contentMode,
+      offset_mm: offsetMm,
+      stroke_color: strokeColor,
+      stroke_width_mm: strokeWidthMm,
+      auto_rotate_fit: autoRotateFit,
+      export_format: exportFormat,
+    };
+
+    try {
+      const res = await fetch("/api/admin/print-sheets", {
+        method: !forceNew && activeLogId ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        const saved: PrintSheetLogRecord = await res.json();
+        setActiveLogId(saved.id);
+        setSheetLogs((prev) => {
+          const exists = prev.some((l) => l.id === saved.id);
+          return exists ? prev.map((l) => (l.id === saved.id ? saved : l)) : [saved, ...prev];
+        });
+      }
+    } catch (err) {
+      console.error("Failed to record sheet log:", err);
+    }
+  };
+
+  const loadLogIntoStudio = (log: PrintSheetLogRecord) => {
+    const byId = new Map(stickers.map((s) => [s.id, s]));
+    const items = log.sticker_ids
+      .map((id) => byId.get(id))
+      .filter((s): s is StudioSticker => Boolean(s));
+    skipInitialRestoreRef.current = true;
+    setTargetCount((log.sheet_count === 25 ? 25 : 35) as SheetCount);
+    setSelectedStickers(items);
+    setBackgroundMode((log.background_mode as BackgroundMode) || "transparent");
+    setContentMode((log.content_mode as ContentMode) || "stickers");
+    setOffsetMm(log.offset_mm ?? 0);
+    setStrokeColor(log.stroke_color || "#FF00FF");
+    setStrokeWidthMm(log.stroke_width_mm ?? 0.35);
+    setAutoRotateFit(Boolean(log.auto_rotate_fit));
+    setSheetTitle(log.title || "");
+    setActiveLogId(log.id);
+    setStage("STUDIO");
+  };
+
+  const handleSaveSelectionAndBuild = async () => {
     if (!targetCount || selectedStickers.length !== targetCount) return;
     try {
       localStorage.setItem(
@@ -227,6 +319,7 @@ export default function PrintStudioClient({
       // Ignore storage quota errors
     }
     setStage("STUDIO");
+    await syncSheetLog("SAVED", !activeLogId);
   };
 
   // Render A3 300 DPI sheet whenever Studio parameters change
@@ -301,6 +394,7 @@ export default function PrintStudioClient({
         blob,
         `dott-a3-${targetCount}stickers-${contentMode}-${backgroundMode}-300dpi.png`
       );
+      await syncSheetLog("PNG");
     } finally {
       setExportingKind(null);
     }
@@ -323,6 +417,7 @@ export default function PrintStudioClient({
         pdfBlob,
         `dott-a3-${targetCount}stickers-${includeArtwork ? "print-and-cut" : "cutcontour-only"}-${backgroundMode}.pdf`
       );
+      await syncSheetLog("PDF");
     } finally {
       setExportingKind(null);
     }
@@ -346,17 +441,19 @@ export default function PrintStudioClient({
         svgBlob,
         `dott-a3-${targetCount}stickers-${includeArtwork ? "print-and-cut" : "cutcontour-only"}.svg`
       );
+      await syncSheetLog("SVG");
     } finally {
       setExportingKind(null);
     }
   };
 
-  const handleDownloadDxf = () => {
+  const handleDownloadDxf = async () => {
     if (!targetCount) return;
     setExportingKind("DXF");
     try {
       const dxfBlob = generatePlotterDxfBlob(latestContoursRef.current);
       triggerBlobDownload(dxfBlob, `dott-a3-${targetCount}stickers-cutcontour.dxf`);
+      await syncSheetLog("DXF");
     } finally {
       setExportingKind(null);
     }
@@ -396,7 +493,7 @@ export default function PrintStudioClient({
               25 STICKERS SHEET →
             </div>
             <p className="text-xs font-mono text-white/50">
-              Max A3 (297×420 mm) · 55.4×80 mm auto-trimmed cells · 3.5 mm gap · Zero grid lines
+              Max A3 (297×420 mm) · 53.6×78.2 mm auto-trimmed cells · 5.5 mm gap · Zero grid lines
             </p>
           </button>
 
@@ -412,9 +509,22 @@ export default function PrintStudioClient({
               35 STICKERS SHEET →
             </div>
             <p className="text-xs font-mono text-white/50">
-              Max A3 (297×420 mm) · 55.4×56.1 mm auto-trimmed cells · 3.5 mm gap · Zero grid lines
+              Max A3 (297×420 mm) · 53.6×54.3 mm auto-trimmed cells · 5.5 mm gap · Zero grid lines
             </p>
           </button>
+        </div>
+
+        <div className="bg-[#111] border border-white/15 p-6 space-y-4">
+          <div className="flex items-center gap-2 text-xs font-mono font-bold tracking-wider text-white">
+            <History className="w-4 h-4 text-[#b4ff39]" />
+            <span>GENERATED SHEETS LOG ({sheetLogs.length})</span>
+          </div>
+          <PrintSheetHistoryPanel
+            logs={sheetLogs}
+            stickers={stickers}
+            onDeleteLog={(id) => setSheetLogs((prev) => prev.filter((l) => l.id !== id))}
+            onSelectLogForStudio={loadLogIntoStudio}
+          />
         </div>
       </div>
     );
@@ -440,8 +550,8 @@ export default function PrintStudioClient({
               </h2>
             </div>
             <p className="text-[11px] font-mono text-white/50">
-              Max A3 (297×420 mm @ 300 DPI · ~98% fill) · 5×{targetCount === 25 ? 5 : 7} ·{" "}
-              {getSheetLayout(targetCount).cellWMm.toFixed(1)}×{getSheetLayout(targetCount).cellHMm.toFixed(1)} mm auto-trimmed cells · 3.5 mm gap · No grid lines
+              Max A3 (297×420 mm @ 300 DPI) · 5×{targetCount === 25 ? 5 : 7} ·{" "}
+              {getSheetLayout(targetCount).cellWMm.toFixed(1)}×{getSheetLayout(targetCount).cellHMm.toFixed(1)} mm cells · 5.5 mm sticker gap · ≥0.5 mm cut clearance · No grid lines
             </p>
           </div>
         </div>
@@ -466,7 +576,7 @@ export default function PrintStudioClient({
       </div>
 
       {/* Stage Stepper */}
-      <div className="flex items-center gap-3 text-xs font-mono">
+      <div className="flex flex-wrap items-center gap-3 text-xs font-mono">
         <button
           type="button"
           onClick={() => setStage("SELECT")}
@@ -492,6 +602,18 @@ export default function PrintStudioClient({
           }`}
         >
           2. SHEET STUDIO &amp; CUTOUT EXPORTS
+        </button>
+        <button
+          type="button"
+          onClick={() => setStage("HISTORY")}
+          className={`ml-auto px-4 py-2 border transition-colors flex items-center gap-2 cursor-pointer ${
+            stage === "HISTORY"
+              ? "bg-[#b4ff39] text-black border-[#b4ff39] font-bold"
+              : "bg-[#111] text-white/80 border-white/20 hover:border-[#b4ff39] hover:text-[#b4ff39]"
+          }`}
+        >
+          <History className="w-3.5 h-3.5" />
+          <span>GENERATED SHEETS LOG ({sheetLogs.length})</span>
         </button>
       </div>
 
@@ -749,6 +871,26 @@ export default function PrintStudioClient({
 
           {/* Right: Options & Plotter Export Formats */}
           <div className="lg:col-span-5 space-y-4">
+            {/* Batch Name & Save Log */}
+            <div className="bg-[#111] border border-white/15 p-3.5 flex flex-wrap items-center gap-2">
+              <input
+                type="text"
+                value={sheetTitle}
+                onChange={(e) => setSheetTitle(e.target.value)}
+                placeholder={`Batch name (e.g. A3 ${targetCount}-Sticker Print #1)...`}
+                className="flex-1 min-w-[160px] bg-black border border-white/20 focus:border-[#b4ff39] outline-none px-3 py-1.5 text-xs font-mono text-white"
+              />
+              <button
+                type="button"
+                onClick={() => syncSheetLog("SAVED", true)}
+                className="bg-white/10 hover:bg-[#b4ff39] hover:text-black text-white font-mono font-bold text-[10px] px-3 py-2 flex items-center gap-1.5 cursor-pointer transition-colors"
+                title="Save current configuration as a new entry in Sheet History Log"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>SAVE TO LOG</span>
+              </button>
+            </div>
+
             {/* Layer / Content Mode */}
             <div className="bg-[#111] border border-white/15 p-4 space-y-3">
               <div className="flex items-center gap-2 text-xs font-mono font-bold text-white/80 tracking-wider">
@@ -831,9 +973,9 @@ export default function PrintStudioClient({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-mono">
                 <div>
-                  <div className="text-[10px] text-white/45 mb-1.5">BLEED OFFSET</div>
+                  <div className="text-[10px] text-white/45 mb-1.5">CUTOUT GAP / OFFSET</div>
                   <div className="flex gap-1">
-                    {[0, 0.5, 1.5].map((mm) => (
+                    {[0.5, 1.0, 1.5, 0].map((mm) => (
                       <button
                         key={mm}
                         type="button"
@@ -844,7 +986,7 @@ export default function PrintStudioClient({
                             : "bg-black text-white/70 border-white/15"
                         }`}
                       >
-                        {mm === 0 ? "0mm (Exact)" : `+${mm}mm`}
+                        {mm === 0 ? "0mm" : `+${mm}mm`}
                       </button>
                     ))}
                   </div>
@@ -1023,6 +1165,35 @@ export default function PrintStudioClient({
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* ================= STAGE 3: GENERATED SHEETS HISTORY LOG ================= */}
+      {stage === "HISTORY" && (
+        <div className="space-y-4">
+          <div className="bg-[#111] border border-white/15 p-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-mono font-bold text-white">
+                GENERATED STICKER SHEETS LOG ({sheetLogs.length})
+              </h3>
+              <p className="text-xs font-mono text-white/50">
+                View any past 25 or 35 sticker sheet, inspect its full preview, or download again in PNG / PDF / SVG / DXF.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setStage("SELECT")}
+              className="bg-[#b4ff39] hover:bg-white text-black font-mono font-black text-xs px-4 py-2 cursor-pointer"
+            >
+              + CREATE NEW SHEET
+            </button>
+          </div>
+          <PrintSheetHistoryPanel
+            logs={sheetLogs}
+            stickers={stickers}
+            onDeleteLog={(id) => setSheetLogs((prev) => prev.filter((l) => l.id !== id))}
+            onSelectLogForStudio={loadLogIntoStudio}
+          />
         </div>
       )}
     </div>

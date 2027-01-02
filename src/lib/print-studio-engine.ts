@@ -16,10 +16,11 @@ export const PAGE_H_MM = 420; // A3 height
 export const PAGE_W_PX = 3508; // 297mm @ 300 DPI
 export const PAGE_H_PX = 4961; // 420mm @ 300 DPI
 
-// Max A3 utilization: 3mm safe outer sheet margin + 3.5mm inter-sticker cut gap
-export const SHEET_MARGIN_MM = 3.0;
-export const GAP_MM = 3.5;
-export const GAP_PX = Math.round(GAP_MM * MM_TO_PX); // 41 px
+// Max A3 utilization with generous inter-sticker cut clearance: 3.5mm outer margin + 5.5mm gap
+export const SHEET_MARGIN_MM = 3.5;
+export const GAP_MM = 5.5;
+export const GAP_PX = Math.round(GAP_MM * MM_TO_PX); // 65 px
+export const MIN_CUTOUT_CLEARANCE_MM = 0.5;
 
 export type SheetCount = 25 | 35;
 export type BackgroundMode = "transparent" | "white" | "black";
@@ -249,8 +250,9 @@ export function detectStickerCropBounds(img: HTMLImageElement): CropBounds {
     return { sx: 0, sy: 0, sw: nw, sh: nh, hasAlphaCutout, refBgRgb };
   }
 
+  // Clamp padPx minimal (1px) so stickers don't encroach on inter-sticker gap
   const inv = 1 / scale;
-  const padPx = 2 * inv;
+  const padPx = 1 * inv;
   const sx = Math.max(0, Math.floor(minX * inv - padPx));
   const sy = Math.max(0, Math.floor(minY * inv - padPx));
   const ex = Math.min(nw, Math.ceil((maxX + 1) * inv + padPx));
@@ -725,10 +727,12 @@ export function extractStickerContours(params: {
       const smooth = chaikinClosed(rdp1, 1);
       const finalRing = simplifyClosedPolygon(smooth, 0.25);
 
+      // Guarantee at least MIN_CUTOUT_CLEARANCE_MM separation between any two adjacent sticker cutouts
+      const maxOverhang = Math.max(0, (GAP_MM - MIN_CUTOUT_CLEARANCE_MM) / 2);
       loops.push(
         finalRing.map((pt) => ({
-          x: (pt.x - padPx) / PX_PER_MM,
-          y: (pt.y - padPx) / PX_PER_MM,
+          x: Math.min(cellWMm + maxOverhang, Math.max(-maxOverhang, (pt.x - padPx) / PX_PER_MM)),
+          y: Math.min(cellHMm + maxOverhang, Math.max(-maxOverhang, (pt.y - padPx) / PX_PER_MM)),
         }))
       );
     }
@@ -1121,7 +1125,7 @@ export function generatePlotterSvgBlob(params: {
     `<?xml version="1.0" encoding="UTF-8"?>\n` +
     `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" ` +
     `width="${PAGE_W_MM}mm" height="${PAGE_H_MM}mm" viewBox="0 0 ${PAGE_W_MM} ${PAGE_H_MM}">\n` +
-    `  <!-- DOTT Print Studio · Max A3 (${PAGE_W_MM}x${PAGE_H_MM}mm) · 3.5mm Gap -->\n` +
+    `  <!-- DOTT Print Studio · Max A3 (${PAGE_W_MM}x${PAGE_H_MM}mm) · ${GAP_MM}mm Gap -->\n` +
     bgElement +
     artworkElement +
     `  <g id="CutContour" fill="none" stroke="${strokeColor}" stroke-width="${strokeMm}" stroke-linejoin="round" stroke-linecap="round">\n` +

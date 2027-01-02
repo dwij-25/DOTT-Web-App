@@ -5,11 +5,13 @@ import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
 import AiModelStudio from "./AiModelStudio";
+import PrintSheetHistoryPanel, { PrintSheetLogRecord } from "./PrintSheetHistoryPanel";
 import { classifyOrderItem, summarizeOrderCategories } from "@/lib/order-item-type";
 
-export default function AdminTabs({ stats, orders, stickers, users, settings = {} }: any) {
+export default function AdminTabs({ stats, orders, stickers, users, settings = {}, printSheetLogs = [] }: any) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState("DASHBOARD");
+  const [sheetLogs, setSheetLogs] = useState<PrintSheetLogRecord[]>(printSheetLogs);
   const PAID_ORDER_STATUSES = ["COMPLETED", "SHIPPED", "DELIVERED"];
   const STATUS_PRIORITY: Record<string, number> = {
     COMPLETED: 0,
@@ -353,7 +355,7 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
     <div className="flex flex-col lg:flex-row gap-8 min-h-[600px]">
       {/* Sidebar Navigation */}
       <div className="w-full lg:w-48 flex flex-col gap-2">
-        {["DASHBOARD", "ANALYTICS", "STICKERS", "AI MODEL", "ORDERS", "USERS", "SETTINGS"].map(tab => (
+        {["DASHBOARD", "ANALYTICS", "STICKERS", "AI MODEL", "PRINT LOGS", "ORDERS", "USERS", "SETTINGS"].map(tab => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
@@ -405,6 +407,65 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
                   </Link>
                 </div>
               </div>
+
+              {/* Recent Print Sheet Generation Log */}
+              <div className="md:col-span-3 bg-[#111] border border-white/10 p-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-bold tracking-wider text-white">
+                      GENERATED SHEETS LOG ({sheetLogs.length})
+                    </h3>
+                    <p className="text-xs text-white/50">
+                      Preview previously generated 25 &amp; 35 sticker sheets and re-download PNG / CutContour PDF / SVG / DXF anytime
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("PRINT LOGS")}
+                    className="border border-white/25 hover:border-[#b4ff39] text-white/80 hover:text-[#b4ff39] text-xs font-mono font-bold px-4 py-2 cursor-pointer transition-colors"
+                  >
+                    VIEW ALL LOGS →
+                  </button>
+                </div>
+                <PrintSheetHistoryPanel
+                  logs={sheetLogs}
+                  stickers={stickers}
+                  compactLimit={4}
+                  onDeleteLog={(id) => setSheetLogs((prev) => prev.filter((l) => l.id !== id))}
+                />
+              </div>
+            </motion.div>
+          )}
+
+          {activeTab === "PRINT LOGS" && (
+            <motion.div key="print-logs" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-lg font-bold tracking-widest">GENERATED STICKER SHEETS LOG</h2>
+                  <p className="text-xs text-white/50">
+                    Full history of generated 25 &amp; 35 sticker sheets — inspect sheet previews or re-download in PNG, PDF, SVG, and DXF.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Link
+                    href="/admin/print-studio?count=25"
+                    className="border border-white/30 hover:border-[#b4ff39] text-white hover:text-[#b4ff39] font-mono text-xs font-bold px-4 py-2"
+                  >
+                    + NEW 25 SHEET
+                  </Link>
+                  <Link
+                    href="/admin/print-studio?count=35"
+                    className="bg-[#b4ff39] hover:bg-white text-black font-mono text-xs font-black px-4 py-2"
+                  >
+                    + NEW 35 SHEET
+                  </Link>
+                </div>
+              </div>
+              <PrintSheetHistoryPanel
+                logs={sheetLogs}
+                stickers={stickers}
+                onDeleteLog={(id) => setSheetLogs((prev) => prev.filter((l) => l.id !== id))}
+              />
             </motion.div>
           )}
 

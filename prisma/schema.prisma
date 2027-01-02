@@ -230,3 +230,20 @@ model SiteSetting {
   description String?
   updatedAt   DateTime @updatedAt
 }
+
+model PrintSheetLog {
+  id              String   @id @default(cuid())
+  title           String?
+  sheet_count     Int      // 25 or 35
+  sticker_ids     String[] // Ordered list of 25 or 35 Sticker IDs
+  background_mode String   @default("transparent") // transparent | white | black
+  content_mode    String   @default("stickers")    // stickers | cutout | both
+  offset_mm       Float    @default(0)
+  stroke_color    String   @default("#FF00FF")
+  stroke_width_mm Float    @default(0.35)
+  auto_rotate_fit Boolean  @default(false)
+  export_format   String   @default("SAVED")
+  created_by      String?
+  created_at      DateTime @default(now())
+  updated_at      DateTime @updatedAt
+}
