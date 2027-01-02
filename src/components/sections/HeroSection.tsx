@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { gsap, useGSAP } from "@/lib/animations";
-import { Lock, Unlock } from "lucide-react";
 import LiveState from "./LiveState";
 import StarryBackground from "@/components/ui/StarryBackground";
 
@@ -94,7 +93,6 @@ export default function HeroSection() {
   const textMake = useRef<HTMLDivElement>(null);
   const textYour = useRef<HTMLDivElement>(null);
   const textMark = useRef<HTMLDivElement>(null);
-  const textFinal = useRef<HTMLDivElement>(null);
   const countdownContainer = useRef<HTMLDivElement>(null);
   const liveStateContainer = useRef<HTMLDivElement>(null);
 
@@ -152,19 +150,15 @@ export default function HeroSection() {
     tl.fromTo(textYour.current, slamIn, slamOut)
       .to(textYour.current, { opacity: 0, duration: 0.1 }, "+=0.4");
     
-    tl.fromTo(textMark.current, slamIn, { ...slamOut, duration: 0.5, ease: "elastic.out(1, 0.5)" })
-      .to(textMark.current, { scale: 1.1, duration: 1.5, ease: "power1.inOut" }) // Hold "MARK."
-      .to(textMark.current, { scale: 5, opacity: 0, filter: "blur(20px)", duration: 0.3, ease: "power2.in" });
+    tl.fromTo(textMark.current, slamIn, { ...slamOut, duration: 0.45, ease: "elastic.out(1, 0.5)" })
+      .to(textMark.current, { scale: 1.08, duration: 0.75, ease: "power1.inOut" }) // Hold "MARK."
+      .to(textMark.current, { scale: 4, opacity: 0, filter: "blur(20px)", duration: 0.3, ease: "power2.in" });
 
-    // Phase 4: Final text
-    tl.fromTo(textFinal.current, { y: 50, opacity: 0, letterSpacing: "0.5em" }, { y: 0, opacity: 1, letterSpacing: "1em", duration: 1, ease: "power3.out" })
-      .to(textFinal.current, { opacity: 0, scale: 1.5, filter: "blur(10px)", duration: 0.5, ease: "power2.in" }, "+=0.5");
-
-    // Phase 5: Reveal Countdown or Live State
-    tl.to(introContainer.current, { opacity: 0, duration: 1, ease: "power2.inOut" }, "-=0.2");
+    // Present homepage hero screen immediately once MAKE. YOUR. MARK. finishes
+    tl.to(introContainer.current, { opacity: 0, duration: 0.65, ease: "power2.inOut" }, "-=0.1");
     tl.fromTo([countdownContainer.current, liveStateContainer.current], 
-      { scale: 0.8, opacity: 0, filter: "blur(20px)" }, 
-      { scale: 1, opacity: 1, filter: "blur(0px)", duration: 1, ease: "elastic.out(1, 0.8)" }, "<"
+      { scale: 0.85, opacity: 0, filter: "blur(16px)" }, 
+      { scale: 1, opacity: 1, filter: "blur(0px)", duration: 0.85, ease: "elastic.out(1, 0.8)" }, "<"
     );
 
   }, []);
@@ -181,30 +175,6 @@ export default function HeroSection() {
         <div ref={textMake} className="absolute font-display font-extrabold text-[15vw] leading-none uppercase text-white opacity-0 whitespace-nowrap">MAKE.</div>
         <div ref={textYour} className="absolute font-display font-extrabold text-[15vw] leading-none uppercase text-white opacity-0 whitespace-nowrap">YOUR.</div>
         <div ref={textMark} className="absolute font-display font-extrabold text-[15vw] leading-none uppercase text-white opacity-0 whitespace-nowrap">MARK.</div>
-        
-        <div ref={textFinal} className="absolute font-sans font-bold text-xs md:text-sm text-dott-dim uppercase opacity-0 flex flex-col items-center justify-center">
-          {isLive && (
-            <div className="relative w-4 h-4 md:w-5 md:h-5 mb-3 flex items-center justify-center">
-              <motion.div
-                initial={{ opacity: 1, scale: 1 }}
-                animate={{ opacity: 0, scale: 0.5 }}
-                transition={{ delay: 8.5, duration: 0.4 }}
-                className="absolute inset-0 flex items-center justify-center"
-              >
-                <Lock className="w-full h-full text-white" />
-              </motion.div>
-              <motion.div
-                initial={{ opacity: 0, scale: 0.5, y: 5 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                transition={{ delay: 8.7, duration: 0.5, type: "spring", bounce: 0.5 }}
-                className="absolute inset-0 flex items-center justify-center"
-              >
-                <Unlock className="w-full h-full text-white" />
-              </motion.div>
-            </div>
-          )}
-          {isLive ? "DROP 001 UNLOCKED" : "THE DROP BEGINS IN"}
-        </div>
       </div>
 
       {/* Main Hero Content */}
