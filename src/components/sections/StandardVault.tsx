@@ -9,11 +9,60 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 
+const TAB_THEME = {
+  STICKERS: {
+    textAccent: "text-[#E83C3C]",
+    borderAccentSoft: "border-[#E83C3C]/60",
+    hoverBorderSoft: "hover:border-[#E83C3C]/50",
+    focusBorder: "focus-within:border-[#E83C3C]",
+    groupHoverText: "group-hover:text-[#E83C3C]",
+    groupHoverBtn: "group-hover:bg-[#E83C3C] group-hover:text-white group-hover:shadow-[0_0_20px_rgba(232,60,60,0.25)]",
+    activePill: "bg-[#E83C3C] text-white font-extrabold shadow-[0_0_12px_rgba(232,60,60,0.4)]",
+    activeCountText: "text-white/80 font-bold",
+    inactiveHoverPill: "bg-white/5 border border-white/15 text-white/70 hover:bg-[#E83C3C] hover:text-white hover:border-[#E83C3C]",
+    hoverTagBtn: "bg-white/10 hover:bg-[#E83C3C] hover:text-white",
+    loadMoreBtn: "border border-[#E83C3C] text-[#E83C3C] hover:bg-[#E83C3C] hover:text-white shadow-[0_0_15px_rgba(232,60,60,0.25)]",
+    slotsCountText: "text-[#E83C3C]/80",
+    fullVaultBtn: "border border-[#E83C3C]/60 text-[#E83C3C] hover:bg-[#E83C3C] hover:text-white shadow-[0_0_15px_rgba(232,60,60,0.25)]",
+  },
+  STAMPS: {
+    textAccent: "text-[#A855F7]",
+    borderAccentSoft: "border-[#A855F7]/60",
+    hoverBorderSoft: "hover:border-[#A855F7]/50",
+    focusBorder: "focus-within:border-[#A855F7]",
+    groupHoverText: "group-hover:text-[#A855F7]",
+    groupHoverBtn: "group-hover:bg-[#A855F7] group-hover:text-white group-hover:shadow-[0_0_20px_rgba(168,85,247,0.25)]",
+    activePill: "bg-[#A855F7] text-white font-extrabold shadow-[0_0_12px_rgba(168,85,247,0.4)]",
+    activeCountText: "text-white/80 font-bold",
+    inactiveHoverPill: "bg-white/5 border border-white/15 text-white/70 hover:bg-[#A855F7] hover:text-white hover:border-[#A855F7]",
+    hoverTagBtn: "bg-white/10 hover:bg-[#A855F7] hover:text-white",
+    loadMoreBtn: "border border-[#A855F7] text-[#A855F7] hover:bg-[#A855F7] hover:text-white shadow-[0_0_15px_rgba(168,85,247,0.25)]",
+    slotsCountText: "text-[#A855F7]/80",
+    fullVaultBtn: "border border-[#A855F7]/60 text-[#A855F7] hover:bg-[#A855F7] hover:text-white shadow-[0_0_15px_rgba(168,85,247,0.25)]",
+  },
+  POSTERS: {
+    textAccent: "text-[#b4ff39]",
+    borderAccentSoft: "border-[#b4ff39]/60",
+    hoverBorderSoft: "hover:border-[#b4ff39]/50",
+    focusBorder: "focus-within:border-[#b4ff39]",
+    groupHoverText: "group-hover:text-[#b4ff39]",
+    groupHoverBtn: "group-hover:bg-[#b4ff39] group-hover:text-black group-hover:shadow-[0_0_20px_rgba(180,255,57,0.25)]",
+    activePill: "bg-[#b4ff39] text-black font-extrabold shadow-[0_0_12px_rgba(180,255,57,0.4)]",
+    activeCountText: "text-black/70 font-bold",
+    inactiveHoverPill: "bg-white/5 border border-white/15 text-white/70 hover:bg-[#b4ff39] hover:text-black hover:border-[#b4ff39]",
+    hoverTagBtn: "bg-white/10 hover:bg-[#b4ff39] hover:text-black",
+    loadMoreBtn: "border border-[#b4ff39] text-[#b4ff39] hover:bg-[#b4ff39] hover:text-black shadow-[0_0_15px_rgba(180,255,57,0.25)]",
+    slotsCountText: "text-[#b4ff39]/80",
+    fullVaultBtn: "border border-[#b4ff39]/60 text-[#b4ff39] hover:bg-[#b4ff39] hover:text-black shadow-[0_0_15px_rgba(180,255,57,0.25)]",
+  },
+} as const;
+
 export default function StandardVault({ initialStickers, limit }: { initialStickers: Sticker[], limit?: number }) {
   const [search, setSearch] = useState("");
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [activeTab, setActiveTab] = useState<"STICKERS" | "STAMPS" | "POSTERS">("STICKERS");
+  const tabTheme = TAB_THEME[activeTab];
   const pathname = usePathname();
   const router = useRouter();
   const searchRef = useRef<HTMLDivElement>(null);
@@ -134,13 +183,13 @@ export default function StandardVault({ initialStickers, limit }: { initialStick
           >
             {[...Array(2)].map((_, i) => (
               <div key={i} className="flex gap-16 px-8 text-2xl md:text-4xl font-pixel text-white tracking-[0.2em] uppercase items-center">
-                <span className="text-[#E83C3C]">///</span>
+                <span className="text-[#b4ff39]">///</span>
                 <span>THE VAULT</span>
-                <span className="text-[#E83C3C]">///</span>
+                <span className="text-[#b4ff39]">///</span>
                 <span>SECURE YOUR MANIFEST</span>
-                <span className="text-[#E83C3C]">///</span>
+                <span className="text-[#b4ff39]">///</span>
                 <span>THE VAULT</span>
-                <span className="text-[#E83C3C]">///</span>
+                <span className="text-[#b4ff39]">///</span>
                 <span>SYSTEM OVERRIDE</span>
               </div>
             ))}
@@ -152,19 +201,19 @@ export default function StandardVault({ initialStickers, limit }: { initialStick
           <div className="mb-12">
             <Link 
               href="/custom"
-              className="group relative flex flex-col md:flex-row md:items-center justify-between w-full border border-white/20 bg-[#0D0D0D] p-6 hover:border-[#E83C3C]/50 transition-colors overflow-hidden gap-6"
+              className={`group relative flex flex-col md:flex-row md:items-center justify-between w-full border border-white/20 bg-[#0D0D0D] p-6 ${tabTheme.hoverBorderSoft} transition-colors overflow-hidden gap-6`}
             >
               <div className="absolute inset-0 opacity-[0.03] pointer-events-none bg-[radial-gradient(#fff_1px,transparent_1px)] bg-[size:16px_16px]" />
               <div className="relative z-10 flex flex-col md:flex-row md:items-center gap-4">
                 <div className="flex flex-col">
-                  <h2 className="font-display font-black text-2xl uppercase group-hover:text-[#E83C3C] transition-colors">CREATE CUSTOM STICKERS</h2>
+                  <h2 className={`font-display font-black text-2xl uppercase ${tabTheme.groupHoverText} transition-colors`}>CREATE CUSTOM STICKERS</h2>
                 </div>
                 <p className="text-white/50 text-xs max-w-xl md:ml-8 leading-relaxed">
                   Your identity. Your design. Upload your own artwork at ₹35/sticker.
                 </p>
               </div>
               <div className="relative z-10 flex-shrink-0">
-                <span className="inline-block bg-white text-black font-bold tracking-widest text-[10px] px-6 py-4 transition-colors uppercase shadow-[0_0_15px_rgba(255,255,255,0.1)] group-hover:shadow-[0_0_20px_rgba(232,60,60,0.25)] group-hover:bg-[#E83C3C] group-hover:text-white">
+                <span className={`inline-block bg-white text-black font-bold tracking-widest text-[10px] px-6 py-4 transition-colors uppercase shadow-[0_0_15px_rgba(255,255,255,0.1)] ${tabTheme.groupHoverBtn}`}>
                   ACCESS STUDIO ↗
                 </span>
               </div>
@@ -206,8 +255,8 @@ export default function StandardVault({ initialStickers, limit }: { initialStick
         {pathname !== '/' && (
           <div ref={searchRef} className="mb-12 relative z-50">
             {/* Search Input Bar */}
-            <div className="bg-[#121212] border-2 border-white/20 p-3.5 flex items-center gap-3 rounded-lg shadow-xl focus-within:border-[#E83C3C] transition-colors relative">
-              <span className="text-[#E83C3C] font-mono text-sm">✦</span>
+            <div className={`bg-[#121212] border-2 border-white/20 p-3.5 flex items-center gap-3 rounded-lg shadow-xl ${tabTheme.focusBorder} transition-colors relative`}>
+              <span className={`${tabTheme.textAccent} font-mono text-sm`}>✦</span>
               <input
                 type="text"
                 placeholder="Search stickers by name or tag (e.g. anime, cassette, retro)..."
@@ -238,11 +287,11 @@ export default function StandardVault({ initialStickers, limit }: { initialStick
 
             {/* Live Autocomplete Suggestions Dropdown */}
             {showSuggestions && search.trim().length > 0 && (suggestions.tags.length > 0 || suggestions.stickers.length > 0) && (
-              <div className="absolute left-0 right-0 top-full mt-2 bg-[#0E0E0E] border-2 border-[#E83C3C]/60 rounded-lg shadow-[0_10px_35px_rgba(0,0,0,0.9)] overflow-hidden z-[60] backdrop-blur-xl animate-in fade-in duration-200">
+              <div className={`absolute left-0 right-0 top-full mt-2 bg-[#0E0E0E] border-2 ${tabTheme.borderAccentSoft} rounded-lg shadow-[0_10px_35px_rgba(0,0,0,0.9)] overflow-hidden z-[60] backdrop-blur-xl animate-in fade-in duration-200`}>
                 {/* Matching Tags */}
                 {suggestions.tags.length > 0 && (
                   <div className="p-3 border-b border-white/10">
-                    <div className="text-[10px] font-mono uppercase tracking-widest text-[#E83C3C] mb-2 flex items-center gap-2">
+                    <div className={`text-[10px] font-mono uppercase tracking-widest ${tabTheme.textAccent} mb-2 flex items-center gap-2`}>
                       <span>🏷️</span> MATCHING TAGS
                     </div>
                     <div className="flex flex-wrap gap-1.5">
@@ -254,7 +303,7 @@ export default function StandardVault({ initialStickers, limit }: { initialStick
                             setSearch("");
                             setShowSuggestions(false);
                           }}
-                          className="bg-white/10 hover:bg-[#E83C3C] hover:text-white text-white text-xs px-2.5 py-1 rounded font-mono uppercase tracking-wide transition-colors flex items-center gap-1.5 cursor-pointer"
+                          className={`${tabTheme.hoverTagBtn} text-white text-xs px-2.5 py-1 rounded font-mono uppercase tracking-wide transition-colors flex items-center gap-1.5 cursor-pointer`}
                         >
                           <span>{tag}</span>
                           <span className="text-[10px] opacity-60">({count})</span>
@@ -267,7 +316,7 @@ export default function StandardVault({ initialStickers, limit }: { initialStick
                 {/* Matching Stickers */}
                 {suggestions.stickers.length > 0 && (
                   <div className="p-2">
-                    <div className="text-[10px] font-mono uppercase tracking-widest text-[#E83C3C] px-2 py-1 flex items-center gap-2">
+                    <div className={`text-[10px] font-mono uppercase tracking-widest ${tabTheme.textAccent} px-2 py-1 flex items-center gap-2`}>
                       <span>⚡</span> MATCHING STICKERS
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5 mt-1">
@@ -288,7 +337,7 @@ export default function StandardVault({ initialStickers, limit }: { initialStick
                             />
                           </div>
                           <div className="flex-1 min-w-0">
-                            <div className="text-xs font-bold text-white group-hover:text-[#E83C3C] truncate uppercase font-display">
+                            <div className={`text-xs font-bold text-white ${tabTheme.groupHoverText} truncate uppercase font-display`}>
                               {cleanDisplayName(stk.name)}
                             </div>
                             <div className="text-[10px] font-mono text-white/50 flex items-center gap-2">
@@ -296,7 +345,7 @@ export default function StandardVault({ initialStickers, limit }: { initialStick
                               {stk.tags?.[0] && <span>· {stk.tags[0]}</span>}
                             </div>
                           </div>
-                          <span className="text-white/40 group-hover:text-[#E83C3C] text-xs font-mono">→</span>
+                          <span className={`text-white/40 ${tabTheme.groupHoverText} text-xs font-mono`}>→</span>
                         </Link>
                       ))}
                     </div>
@@ -310,7 +359,7 @@ export default function StandardVault({ initialStickers, limit }: { initialStick
               <div className="mt-4 flex flex-col gap-2">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-white/50 font-mono text-[10px] tracking-widest uppercase flex items-center gap-1.5">
-                    <span className="text-[#E83C3C]">///</span> FILTER BY POPULAR TAGS (MOST USED FIRST):
+                    <span className={tabTheme.textAccent}>///</span> FILTER BY POPULAR TAGS (MOST USED FIRST):
                   </span>
                   {(selectedTag || search) && (
                     <button
@@ -318,7 +367,7 @@ export default function StandardVault({ initialStickers, limit }: { initialStick
                         setSelectedTag(null);
                         setSearch("");
                       }}
-                      className="text-[#E83C3C] hover:underline text-[10px] font-mono uppercase tracking-wider cursor-pointer"
+                      className={`${tabTheme.textAccent} hover:underline text-[10px] font-mono uppercase tracking-wider cursor-pointer`}
                     >
                       RESET FILTERS ✕
                     </button>
@@ -331,8 +380,8 @@ export default function StandardVault({ initialStickers, limit }: { initialStick
                     onClick={() => setSelectedTag(null)}
                     className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-mono uppercase tracking-wider transition-all cursor-pointer ${
                       selectedTag === null
-                        ? "bg-[#E83C3C] text-white font-extrabold shadow-[0_0_12px_rgba(232,60,60,0.4)]"
-                        : "bg-white/5 border border-white/15 text-white/70 hover:bg-[#E83C3C] hover:text-white hover:border-[#E83C3C]"
+                        ? tabTheme.activePill
+                        : tabTheme.inactiveHoverPill
                     }`}
                   >
                     ALL ({initialStickers.length})
@@ -347,12 +396,12 @@ export default function StandardVault({ initialStickers, limit }: { initialStick
                         onClick={() => setSelectedTag(isSelected ? null : tag)}
                         className={`group shrink-0 px-3 py-1.5 rounded-full text-xs font-mono uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer ${
                           isSelected
-                            ? "bg-[#E83C3C] text-white font-extrabold shadow-[0_0_12px_rgba(232,60,60,0.4)]"
-                            : "bg-white/5 border border-white/15 text-white/70 hover:bg-[#E83C3C] hover:text-white hover:border-[#E83C3C]"
+                            ? tabTheme.activePill
+                            : tabTheme.inactiveHoverPill
                         }`}
                       >
                         <span>{tag}</span>
-                        <span className={`text-[10px] transition-colors ${isSelected ? "text-white/80 font-bold" : "text-white/40 group-hover:text-white/80"}`}>
+                        <span className={`text-[10px] transition-colors ${isSelected ? tabTheme.activeCountText : activeTab === "POSTERS" ? "text-white/40 group-hover:text-black/70" : "text-white/40 group-hover:text-white/80"}`}>
                           ({count})
                         </span>
                       </button>
@@ -402,11 +451,11 @@ export default function StandardVault({ initialStickers, limit }: { initialStick
           <div className="mt-16 flex flex-col items-center justify-center">
             <button 
               onClick={() => setVisibleCount(prev => prev + 40)}
-              className="border border-[#E83C3C] text-[#E83C3C] font-mono tracking-widest text-xs px-10 py-4 hover:bg-[#E83C3C] hover:text-white transition-all shadow-[0_0_15px_rgba(232,60,60,0.25)] font-bold uppercase cursor-pointer"
+              className={`${tabTheme.loadMoreBtn} font-mono tracking-widest text-xs px-10 py-4 transition-all font-bold uppercase cursor-pointer`}
             >
               LOAD MORE SIGNALS ({filteredSlots.length - visibleCount} REMAINING) ↓
             </button>
-            <span className="text-[10px] text-[#E83C3C]/80 font-mono tracking-widest mt-3">
+            <span className={`text-[10px] ${tabTheme.slotsCountText} font-mono tracking-widest mt-3`}>
               SHOWING {displayedSlots.length} OF {filteredSlots.length} SLOTS
             </span>
           </div>
@@ -417,7 +466,7 @@ export default function StandardVault({ initialStickers, limit }: { initialStick
           <div className="mt-16 flex justify-center">
             <Link 
               href="/vault" 
-              className="border border-[#E83C3C]/60 text-[#E83C3C] font-pixel tracking-widest text-xs px-12 py-5 hover:bg-[#E83C3C] hover:text-white transition-colors shadow-[0_0_15px_rgba(232,60,60,0.25)]"
+              className={`${tabTheme.fullVaultBtn} font-pixel tracking-widest text-xs px-12 py-5 transition-colors`}
             >
               ACCESS FULL VAULT DIRECTORY →
             </Link>
@@ -583,7 +632,7 @@ function Y2KSliderButton({
           {/* Plus Button */}
           <button
             onClick={handlePlus}
-            className="relative z-10 w-[26px] h-[26px] md:w-[30px] md:h-[30px] text-white flex items-center justify-center text-sm md:text-base font-bold transition-all cursor-pointer hover:brightness-110 active:scale-90 shrink-0"
+            className={`relative z-10 w-[26px] h-[26px] md:w-[30px] md:h-[30px] ${themeColor === "#b4ff39" ? "text-black" : "text-white"} flex items-center justify-center text-sm md:text-base font-bold transition-all cursor-pointer hover:brightness-110 active:scale-90 shrink-0`}
             style={{ backgroundColor: themeColor, clipPath: PIXEL_NOTCH_CLIP }}
             title="Increase quantity"
           >
@@ -620,7 +669,7 @@ function Y2KSliderButton({
         >
           {/* ADDED text */}
           <div 
-            className="absolute inset-0 flex items-center justify-center font-display font-extrabold text-[11px] md:text-sm text-white tracking-[0.18em] uppercase leading-none"
+            className={`absolute inset-0 flex items-center justify-center font-display font-extrabold text-[11px] md:text-sm ${themeColor === "#b4ff39" ? "text-black" : "text-white"} tracking-[0.18em] uppercase leading-none`}
             style={{ opacity: isSliding || justAdded ? 1 : 0, transition: "opacity 0.15s" }}
           >
             ADDED
@@ -776,7 +825,7 @@ function VaultCard({ slot }: { slot: any }) {
                 top: px.top,
                 width: `${px.size * 6}px`,
                 height: `${px.size * 6}px`,
-                backgroundColor: "#E83C3C" // RED
+                backgroundColor: isPosterItem(slot) ? "#b4ff39" : "#E83C3C"
               }}
             />
           ))}
@@ -827,7 +876,7 @@ function VaultCard({ slot }: { slot: any }) {
             <div className="flex items-baseline gap-1 font-sans text-[11px] md:text-xs shrink-0">
               {isPosterItem(slot) ? (
                 <>
-                  <span className="bg-black text-[#E83C3C] text-[8px] font-mono font-bold px-1 py-0.5 rounded">A4</span>
+                  <span className="bg-black text-[#b4ff39] text-[8px] font-mono font-bold px-1 py-0.5 rounded">A4</span>
                   <span className="text-black font-extrabold tracking-tight">₹{slot.price ? (slot.price / 100) : 99}</span>
                 </>
               ) : (
@@ -851,7 +900,7 @@ function VaultCard({ slot }: { slot: any }) {
             {!isOutOfStock ? (
               <Y2KSliderButton 
                 slot={slot} 
-                themeColor="#E83C3C" 
+                themeColor={isPosterItem(slot) ? "#b4ff39" : "#E83C3C"} 
                 onAdd={() => addItem(slot as Sticker, getDefaultSizeForSticker(slot))} 
                 isOutOfStock={isOutOfStock} 
               />
@@ -862,7 +911,7 @@ function VaultCard({ slot }: { slot: any }) {
                   e.stopPropagation();
                   setNotifyMode(true);
                 }}
-                className="w-full bg-[#E83C3C] text-white hover:bg-red-700 h-[52px] text-[9px] font-pixel uppercase font-bold tracking-wider cursor-pointer border-t border-black"
+                className={`w-full ${isPosterItem(slot) ? "bg-[#b4ff39] text-black hover:bg-[#9de62b]" : "bg-[#E83C3C] text-white hover:bg-red-700"} h-[52px] text-[9px] font-pixel uppercase font-bold tracking-wider cursor-pointer border-t border-black`}
               >
                 NOTIFY ME
               </button>
@@ -880,7 +929,7 @@ function VaultCard({ slot }: { slot: any }) {
                   required
                   className="bg-white text-black px-3 py-1 text-[8px] font-pixel outline-none min-w-0 flex-1"
                 />
-                <button type="submit" className="bg-black text-[#E83C3C] text-[9px] font-pixel px-3">→</button>
+                <button type="submit" className={`bg-black ${isPosterItem(slot) ? "text-[#b4ff39]" : "text-[#E83C3C]"} text-[9px] font-pixel px-3`}>→</button>
               </form>
             )}
           </div>
@@ -995,7 +1044,7 @@ function StampCard({ slot }: { slot: any }) {
             <div className="flex items-baseline gap-1 font-sans text-[11px] md:text-xs shrink-0">
               {isPosterItem(slot) ? (
                 <>
-                  <span className="bg-black text-[#E83C3C] text-[8px] font-mono font-bold px-1 py-0.5 rounded">A4</span>
+                  <span className="bg-black text-[#b4ff39] text-[8px] font-mono font-bold px-1 py-0.5 rounded">A4</span>
                   <span className="text-black font-extrabold tracking-tight">₹{slot.price ? (slot.price / 100) : 99}</span>
                 </>
               ) : (

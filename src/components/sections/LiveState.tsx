@@ -114,10 +114,10 @@ const Cube = ({ size, pos, mv, dur }: { size: number; pos: Record<string, string
 
 const Tag = ({ children, cls = "", inv, ay, ax, dur }: { children: React.ReactNode; cls?: string; inv?: boolean; ay?: number[]; ax?: number[]; dur: number }) => (
   <motion.div
-    className={`absolute border flex items-center justify-center w-[90px] h-[24px] md:w-[170px] md:h-[40px] z-40 will-change-transform ${inv ? "border-black/50 bg-[#FFFFFF] text-black" : "border-white/50 bg-[#000000] text-[#FFFFFF]"} ${cls}`}
+    className={`relative border flex items-center justify-center w-[92px] h-[26px] md:w-[170px] md:h-[40px] z-40 will-change-transform ${inv ? "border-black/50 bg-[#FFFFFF] text-black" : "border-white/50 bg-[#000000] text-[#FFFFFF]"} ${cls}`}
     animate={{ y: ay, x: ax }}
     transition={{ repeat: Infinity, duration: dur, ease: "easeInOut", repeatType: "mirror" }}>
-    <span className="text-[7px] md:text-sm font-bold tracking-widest whitespace-nowrap">{children}</span>
+    <span className="text-[8px] md:text-sm font-bold tracking-widest whitespace-nowrap">{children}</span>
   </motion.div>
 );
 
@@ -155,7 +155,13 @@ export default function LiveState() {
   const leftEdge = isMobile ? "18%" : "10%";
   const rightEdge = isMobile ? "18%" : "10%";
 
-  const tagOffset = isMobile ? 8 : 30;
+  const tagOffsetX = isMobile ? 4 : 30;
+  const tagOffsetY = isMobile ? 14 : 30;
+  const mobileSafePad = 54; // half of 92px tag width + safe screen margin
+  const leftTagX = isMobile ? Math.max(mobileSafePad, bx - tagOffsetX) : bx - tagOffsetX;
+  const rightTagX = isMobile ? Math.min(dims.w - mobileSafePad, bx + boxW + tagOffsetX) : bx + boxW + tagOffsetX;
+  const topTagY = by - tagOffsetY;
+  const bottomTagY = by + boxH + tagOffsetY;
 
   return (
     <motion.div
@@ -176,8 +182,8 @@ export default function LiveState() {
       <Cube size={cs(34)} pos={{ top: "35%", left: isMobile ? "2%" : "3%" }} mv={{ y: [-30, 30], x: [-10, 10], rx: "n", ry: "r" }} dur={14} />
       <Cube size={cs(44)} pos={{ bottom: "35%", right: isMobile ? "2%" : "3%" }} mv={{ y: [16, -16], x: [20, -20], rx: "r", ry: "n" }} dur={16} />
 
-      {/* Labels perfectly centered on the 4 corners (crosshair effect), z-40 so they sit on top of the z-30 main box */}
-      <div className="absolute z-40" style={{ top: by - tagOffset, left: bx - tagOffset, transform: "translate(-50%, -50%)" }}>
+      {/* Labels centered on the 4 corners, clamped inside mobile viewport */}
+      <div className="absolute z-40" style={{ top: topTagY, left: leftTagX, transform: "translate(-50%, -50%)" }}>
         <Tag ay={[-10, 10]} dur={4}>
           <a 
             href="https://www.instagram.com/dott.drop" 
@@ -189,13 +195,13 @@ export default function LiveState() {
           </a>
         </Tag>
       </div>
-      <div className="absolute z-40" style={{ top: by - tagOffset, left: bx + boxW + tagOffset, transform: "translate(-50%, -50%)" }}>
+      <div className="absolute z-40" style={{ top: topTagY, left: rightTagX, transform: "translate(-50%, -50%)" }}>
         <Tag ay={[10, -10]} dur={5} inv>350+ STICKERS</Tag>
       </div>
-      <div className="absolute z-40" style={{ top: by + boxH + tagOffset, left: bx - tagOffset, transform: "translate(-50%, -50%)" }}>
+      <div className="absolute z-40" style={{ top: bottomTagY, left: leftTagX, transform: "translate(-50%, -50%)" }}>
         <Tag ay={[-8, 8]} dur={3.5} inv>PIXEL PRECISE</Tag>
       </div>
-      <div className="absolute z-40" style={{ top: by + boxH + tagOffset, left: bx + boxW + tagOffset, transform: "translate(-50%, -50%)" }}>
+      <div className="absolute z-40" style={{ top: bottomTagY, left: rightTagX, transform: "translate(-50%, -50%)" }}>
         <Tag ay={[8, -8]} dur={6}>ZERO RESIDUE</Tag>
       </div>
 
