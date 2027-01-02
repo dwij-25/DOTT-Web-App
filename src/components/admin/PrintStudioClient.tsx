@@ -115,6 +115,9 @@ export default function PrintStudioClient({
     (initialLog?.background_mode as BackgroundMode) || "transparent"
   );
   const [offsetMm, setOffsetMm] = useState<number>(initialLog?.offset_mm ?? 0.5);
+  const [strokeColor, setStrokeColor] = useState<"#FF00FF" | "#000000">(
+    initialLog?.stroke_color === "#000000" ? "#000000" : CUTCONTOUR_COLOR
+  );
   const [strokeWidthMm, setStrokeWidthMm] = useState<number>(initialLog?.stroke_width_mm ?? 0.35);
   const [autoRotateFit, setAutoRotateFit] = useState<boolean>(
     Boolean(initialLog?.auto_rotate_fit)
@@ -307,7 +310,7 @@ export default function PrintStudioClient({
       background_mode: backgroundMode,
       content_mode: contentMode,
       offset_mm: offsetMm,
-      stroke_color: CUTCONTOUR_COLOR,
+      stroke_color: strokeColor,
       stroke_width_mm: strokeWidthMm,
       auto_rotate_fit: autoRotateFit,
       export_format: exportFormat,
@@ -345,6 +348,7 @@ export default function PrintStudioClient({
     setBackgroundMode((log.background_mode as BackgroundMode) || "transparent");
     setContentMode((log.content_mode as ContentMode) || "stickers");
     setOffsetMm(log.offset_mm ?? 0.5);
+    setStrokeColor(log.stroke_color === "#000000" ? "#000000" : CUTCONTOUR_COLOR);
     setStrokeWidthMm(log.stroke_width_mm ?? 0.35);
     setAutoRotateFit(Boolean(log.auto_rotate_fit));
     setSheetTitle(log.title || "");
@@ -392,7 +396,7 @@ export default function PrintStudioClient({
         backgroundMode,
         contentMode,
         offsetMm,
-        strokeColor: CUTCONTOUR_COLOR,
+        strokeColor,
         strokeWidthMm,
         autoRotateFit,
         cachedImages: imageCacheRef.current,
@@ -410,7 +414,7 @@ export default function PrintStudioClient({
     return () => {
       cancelled = true;
     };
-  }, [stage, targetCount, selectedStickers, backgroundMode, contentMode, offsetMm, strokeWidthMm, autoRotateFit]);
+  }, [stage, targetCount, selectedStickers, backgroundMode, contentMode, offsetMm, strokeColor, strokeWidthMm, autoRotateFit]);
 
   const buildCleanArtworkCanvasData = async (): Promise<{
     pngBytes: Uint8Array;
@@ -424,7 +428,7 @@ export default function PrintStudioClient({
       backgroundMode,
       contentMode: "stickers",
       offsetMm,
-      strokeColor: CUTCONTOUR_COLOR,
+      strokeColor,
       strokeWidthMm,
       autoRotateFit,
       cachedImages: imageCacheRef.current,
@@ -469,6 +473,7 @@ export default function PrintStudioClient({
         backgroundMode,
         includeArtwork,
         strokeWidthMm,
+        strokeColor,
       });
       triggerBlobDownload(
         pdfBlob,
@@ -493,7 +498,7 @@ export default function PrintStudioClient({
         artworkDataUrl: artwork?.dataUrl || null,
         backgroundMode,
         includeArtwork,
-        strokeColor: CUTCONTOUR_COLOR,
+        strokeColor,
         strokeWidthMm,
       });
       triggerBlobDownload(
@@ -1109,6 +1114,35 @@ export default function PrintStudioClient({
                       </button>
                     ))}
                   </div>
+                </div>
+              </div>
+
+              <div>
+                <div className="text-[10px] font-mono text-white/45 mb-1.5">CUTOUT BORDER COLOR</div>
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      ["#FF00FF", "PINK (DEFAULT)"],
+                      ["#000000", "BLACK BORDER"],
+                    ] as const
+                  ).map(([hex, label]) => (
+                    <button
+                      key={hex}
+                      type="button"
+                      onClick={() => setStrokeColor(hex)}
+                      className={`py-2 px-3 border text-[10px] font-mono font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors ${
+                        strokeColor === hex
+                          ? "bg-white text-black border-white"
+                          : "bg-black text-white/70 border-white/15 hover:border-white/40"
+                      }`}
+                    >
+                      <span
+                        className="w-3 h-3 rounded-full border border-white/40 shrink-0"
+                        style={{ backgroundColor: hex }}
+                      />
+                      <span>{label}</span>
+                    </button>
+                  ))}
                 </div>
               </div>
 

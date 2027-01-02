@@ -1006,8 +1006,16 @@ export async function generateCutContourPdfBlob(params: {
   backgroundMode: BackgroundMode;
   includeArtwork: boolean;
   strokeWidthMm: number;
+  strokeColor?: string;
 }): Promise<Blob> {
-  const { contoursPerSlot, artworkPngBytes, backgroundMode, includeArtwork, strokeWidthMm } = params;
+  const {
+    contoursPerSlot,
+    artworkPngBytes,
+    backgroundMode,
+    includeArtwork,
+    strokeWidthMm,
+    strokeColor = "#FF00FF",
+  } = params;
 
   const pdfDoc = await PDFDocument.create();
   const pageW = PAGE_W_MM * MM_TO_PT;
@@ -1025,11 +1033,12 @@ export async function generateCutContourPdfBlob(params: {
     page.drawImage(embeddedPng, { x: 0, y: 0, width: pageW, height: pageH });
   }
 
+  const cmykAlt = strokeColor.toUpperCase() === "#000000" ? [0, 0, 0, 1] : [0, 1, 0, 0];
   const tintFunc = pdfDoc.context.obj({
     FunctionType: 2,
     Domain: [0, 1],
     C0: [0, 0, 0, 0],
-    C1: [0, 1, 0, 0],
+    C1: cmykAlt,
     N: 1,
   });
   const tintFuncRef = pdfDoc.context.register(tintFunc);

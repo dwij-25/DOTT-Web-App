@@ -77,8 +77,6 @@ export default function RootLayout({
         <AuthProvider>
           <SplashScreen />
           <div className="bg-dott-grid fixed inset-0 -z-50 opacity-50 pointer-events-none print:hidden" />
-          <div className="scanlines print:hidden" />
-          <div className="film-grain print:hidden" />
           <div className="vignette print:hidden" />
           <div className="print:hidden">
             <GlobalFlashlight />

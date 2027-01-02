@@ -114,7 +114,7 @@ const Cube = ({ size, pos, mv, dur }: { size: number; pos: Record<string, string
 
 const Tag = ({ children, cls = "", inv, ay, ax, dur }: { children: React.ReactNode; cls?: string; inv?: boolean; ay?: number[]; ax?: number[]; dur: number }) => (
   <motion.div
-    className={`absolute border flex items-center justify-center w-[90px] h-[24px] md:w-[170px] md:h-[40px] z-40 will-change-transform ${inv ? "border-black/50 bg-white/90 text-black" : "border-white/50 bg-black/90 text-white"} ${cls}`}
+    className={`absolute border flex items-center justify-center w-[90px] h-[24px] md:w-[170px] md:h-[40px] z-40 will-change-transform ${inv ? "border-black/50 bg-[#FFFFFF] text-black" : "border-white/50 bg-[#000000] text-[#FFFFFF]"} ${cls}`}
     animate={{ y: ay, x: ax }}
     transition={{ repeat: Infinity, duration: dur, ease: "easeInOut", repeatType: "mirror" }}>
     <span className="text-[7px] md:text-sm font-bold tracking-widest whitespace-nowrap">{children}</span>
@@ -213,7 +213,7 @@ export default function LiveState() {
         whileTap={{ scale: 0.97 }}
       >
         {/* Hover Wipe Fill */}
-        <div className="absolute inset-0 bg-white translate-y-[100%] group-hover:translate-y-0 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] z-0" />
+        <div className="absolute inset-0 bg-[#FFFFFF] translate-y-[100%] group-hover:translate-y-0 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] z-0" />
         
         {/* Subtle Inner Glow */}
         <div className="absolute inset-0 shadow-[inset_0_0_40px_rgba(255,255,255,0.08)] group-hover:shadow-[inset_0_0_40px_rgba(0,0,0,0.05)] pointer-events-none z-10 transition-shadow duration-500" />

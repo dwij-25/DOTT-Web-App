@@ -214,7 +214,7 @@ export default function StickerDetailClient({
                     className={`relative h-full max-h-[370px] w-auto aspect-[210/297] rounded-[3px] border transition-colors duration-300 overflow-hidden flex items-center justify-center ${
                       posterBg === "BLACK"
                         ? "bg-[#09090B] border-white/25 shadow-[0_24px_60px_rgba(0,0,0,0.95)]"
-                        : "bg-[#F7F7F5] border-black/15 shadow-[0_24px_60px_rgba(0,0,0,0.75)]"
+                        : "bg-[#FFFFFF] border-black/15 shadow-[0_24px_60px_rgba(0,0,0,0.75)]"
                     }`}
                   >
                     <div className="relative w-full h-full p-2 sm:p-2.5 flex items-center justify-center">

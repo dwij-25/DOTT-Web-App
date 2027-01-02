@@ -3,7 +3,7 @@
 
 @theme {
   --color-dott-bg: #0A0A0A;
-  --color-dott-white: #F5F5F3;
+  --color-dott-white: #FFFFFF;
   --color-dott-grid: #111111;
   --color-dott-border: #1A1A1A;
   --color-dott-dim: #3D3D3D;
@@ -18,7 +18,7 @@
 
 :root {
   --background: #0A0A0A;
-  --foreground: #F5F5F3;
+  --foreground: #FFFFFF;
 }
 
 html {
@@ -54,36 +54,6 @@ body {
   background-position: center top;
 }
 
-.scanlines {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100vw;
-  height: 100vh;
-  background: linear-gradient(
-    to bottom,
-    rgba(255, 255, 255, 0),
-    rgba(255, 255, 255, 0) 50%,
-    rgba(0, 0, 0, 0.02) 50%,
-    rgba(0, 0, 0, 0.02)
-  );
-  background-size: 100% 6px;
-  pointer-events: none;
-  z-index: 50;
-}
-
-.film-grain {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100vw;
-  height: 100vh;
-  pointer-events: none;
-  z-index: 51;
-  opacity: 0.15;
-  background-image: url("https://grainy-gradients.vercel.app/noise.svg");
-}
-
 .vignette {
   position: fixed;
   top: 0;
@@ -91,7 +61,7 @@ body {
   width: 100vw;
   height: 100vh;
   pointer-events: none;
-  z-index: 52;
+  z-index: -35;
   background: radial-gradient(circle, transparent 50%, rgba(0,0,0,0.4) 150%);
 }
 

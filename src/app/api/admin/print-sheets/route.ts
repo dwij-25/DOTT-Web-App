@@ -55,7 +55,7 @@ export async function POST(req: Request) {
         background_mode: String(body.background_mode || "transparent"),
         content_mode: String(body.content_mode || "stickers"),
         offset_mm: typeof body.offset_mm === "number" ? body.offset_mm : 0.5,
-        stroke_color: "#FF00FF",
+        stroke_color: body.stroke_color === "#000000" ? "#000000" : "#FF00FF",
         stroke_width_mm: typeof body.stroke_width_mm === "number" ? body.stroke_width_mm : 0.35,
         auto_rotate_fit: Boolean(body.auto_rotate_fit),
         export_format: exportFormat,
@@ -125,7 +125,9 @@ export async function PATCH(req: Request) {
         ...(typeof body.offset_mm === "number" ? { offset_mm: body.offset_mm } : {}),
         ...(typeof body.stroke_width_mm === "number" ? { stroke_width_mm: body.stroke_width_mm } : {}),
         ...(typeof body.auto_rotate_fit === "boolean" ? { auto_rotate_fit: body.auto_rotate_fit } : {}),
-        stroke_color: "#FF00FF",
+        ...(body.stroke_color === "#000000" || body.stroke_color === "#FF00FF"
+          ? { stroke_color: body.stroke_color }
+          : {}),
         export_format: nextExportFormat,
         ...(incomingFormat
           ? {

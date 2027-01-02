@@ -133,6 +133,7 @@ export default function PrintSheetHistoryPanel({
   const [viewingLog, setViewingLog] = useState<PrintSheetLogRecord | null>(null);
   const [modalBg, setModalBg] = useState<BackgroundMode>("transparent");
   const [modalContent, setModalContent] = useState<ContentMode>("stickers");
+  const [modalStroke, setModalStroke] = useState<"#FF00FF" | "#000000">(CUTCONTOUR_COLOR);
   const [isRenderingModal, setIsRenderingModal] = useState(false);
   const [exportingKind, setExportingKind] = useState<string | null>(null);
   const [modalPreviewUrl, setModalPreviewUrl] = useState<string | null>(null);
@@ -166,6 +167,7 @@ export default function PrintSheetHistoryPanel({
     setViewingLog(log);
     setModalBg((log.background_mode as BackgroundMode) || "transparent");
     setModalContent((log.content_mode as ContentMode) || "stickers");
+    setModalStroke(log.stroke_color === "#000000" ? "#000000" : CUTCONTOUR_COLOR);
   };
 
   useEffect(() => {
@@ -189,7 +191,7 @@ export default function PrintSheetHistoryPanel({
         backgroundMode: modalBg,
         contentMode: modalContent,
         offsetMm: viewingLog.offset_mm ?? 0.5,
-        strokeColor: CUTCONTOUR_COLOR,
+        strokeColor: modalStroke,
         strokeWidthMm: viewingLog.stroke_width_mm ?? 0.35,
         autoRotateFit: Boolean(viewingLog.auto_rotate_fit),
         cachedImages: imageCacheRef.current,
@@ -207,7 +209,7 @@ export default function PrintSheetHistoryPanel({
     return () => {
       cancelled = true;
     };
-  }, [viewingLog, modalBg, modalContent, stickerById]);
+  }, [viewingLog, modalBg, modalContent, modalStroke, stickerById]);
 
   const recordRedownload = async (log: PrintSheetLogRecord, variantTag: string) => {
     try {
@@ -218,6 +220,7 @@ export default function PrintSheetHistoryPanel({
           id: log.id,
           background_mode: modalBg,
           content_mode: modalContent,
+          stroke_color: modalStroke,
           export_format: variantTag,
         }),
       });
@@ -296,6 +299,7 @@ export default function PrintSheetHistoryPanel({
         backgroundMode: modalBg,
         includeArtwork,
         strokeWidthMm: viewingLog.stroke_width_mm ?? 0.35,
+        strokeColor: modalStroke,
       });
       const slug = slugify(viewingLog.title || `sheet-${viewingLog.sheet_count}`);
       triggerBlobDownload(
@@ -319,7 +323,7 @@ export default function PrintSheetHistoryPanel({
         artworkDataUrl: artwork?.dataUrl || null,
         backgroundMode: modalBg,
         includeArtwork,
-        strokeColor: CUTCONTOUR_COLOR,
+        strokeColor: modalStroke,
         strokeWidthMm: viewingLog.stroke_width_mm ?? 0.35,
       });
       const slug = slugify(viewingLog.title || `sheet-${viewingLog.sheet_count}`);
@@ -630,6 +634,31 @@ export default function PrintSheetHistoryPanel({
                         }`}
                       >
                         {label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5 text-[10px] font-mono">
+                    {(
+                      [
+                        ["#FF00FF", "PINK BORDER"],
+                        ["#000000", "BLACK BORDER"],
+                      ] as const
+                    ).map(([hex, label]) => (
+                      <button
+                        key={hex}
+                        type="button"
+                        onClick={() => setModalStroke(hex)}
+                        className={`py-1.5 border font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+                          modalStroke === hex
+                            ? "bg-white text-black border-white"
+                            : "bg-black text-white/70 border-white/15"
+                        }`}
+                      >
+                        <span
+                          className="w-2.5 h-2.5 rounded-full border border-white/40 inline-block"
+                          style={{ backgroundColor: hex }}
+                        />
+                        <span>{label}</span>
                       </button>
                     ))}
                   </div>
