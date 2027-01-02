@@ -16,13 +16,10 @@ export const PAGE_H_MM = 420; // A3 height
 export const PAGE_W_PX = 3508; // 297mm @ 300 DPI
 export const PAGE_H_PX = 4961; // 420mm @ 300 DPI
 
-// Exact A3 grid geometry matching our grid-line print sheets (without drawing grid lines)
-export const CELL_MM = 50;
-export const GAP_MM = 5;
-export const CELL_PX = Math.round(CELL_MM * MM_TO_PX); // 591 px
-export const GAP_PX = Math.round(GAP_MM * MM_TO_PX); // 59 px
-export const PITCH_PX = CELL_PX + GAP_PX; // 650 px
-export const HALF_GAP_PX = Math.floor(GAP_PX / 2); // 29 px
+// Max A3 utilization: 3mm safe outer sheet margin + 3.5mm inter-sticker cut gap
+export const SHEET_MARGIN_MM = 3.0;
+export const GAP_MM = 3.5;
+export const GAP_PX = Math.round(GAP_MM * MM_TO_PX); // 41 px
 
 export type SheetCount = 25 | 35;
 export type BackgroundMode = "transparent" | "white" | "black";
@@ -32,6 +29,13 @@ export interface SheetLayout {
   count: SheetCount;
   cols: number;
   rows: number;
+  cellW: number;
+  cellH: number;
+  cellWMm: number;
+  cellHMm: number;
+  gapPx: number;
+  pitchX: number;
+  pitchY: number;
   originX: number;
   originY: number;
   originXMm: number;
@@ -43,64 +47,69 @@ export interface Point2D {
   y: number;
 }
 
+export interface CropBounds {
+  sx: number;
+  sy: number;
+  sw: number;
+  sh: number;
+  hasAlphaCutout: boolean;
+  refBgRgb?: [number, number, number];
+}
+
 export interface StickerPlacement {
   slotIndex: number;
   name: string;
   imageUrl: string;
   cellX: number;
   cellY: number;
+  cellW: number;
+  cellH: number;
   cellXMm: number;
   cellYMm: number;
-}
-
-export interface RenderedSheetAssets {
-  contoursPerSlot: Point2D[][][]; // [slotIndex][loopIndex][pointIndex] in global sheet mm (0..297, 0..420)
+  cellWMm: number;
+  cellHMm: number;
+  rotate90: boolean;
 }
 
 /**
- * Returns the exact A3 placement grid for 25 (5x5) or 35 (5x7) stickers
- * matching the spacing and cell size of the original A3 grid-line sheets.
+ * Returns max-A3-utilization placement grid for 25 (5x5) or 35 (5x7) stickers.
+ * Keeps ~3mm outer safe margin on all 4 edges and 3.5mm gap between sticker cells (~98% A3 utilization).
  */
 export function getSheetLayout(count: SheetCount): SheetLayout {
   const cols = 5;
   const rows = count === 25 ? 5 : 7;
-  const gridSpanW = cols * PITCH_PX;
-  const gridSpanH = rows * PITCH_PX;
-  const originX = Math.floor((PAGE_W_PX - gridSpanW) / 2); // 129 px
-  const originY = Math.floor((PAGE_H_PX - gridSpanH) / 2); // 205 px (35) | 855 px (25)
+
+  const usableWMm = PAGE_W_MM - SHEET_MARGIN_MM * 2 - (cols - 1) * GAP_MM; // 277 mm
+  const usableHMm = PAGE_H_MM - SHEET_MARGIN_MM * 2 - (rows - 1) * GAP_MM; // 400 mm (25) | 393 mm (35)
+
+  const cellW = Math.floor((usableWMm / cols) * MM_TO_PX); // 654 px (55.37 mm)
+  const cellH = Math.floor((usableHMm / rows) * MM_TO_PX); // 944 px (79.93 mm) for 25 | 662 px (56.05 mm) for 35
+
+  const pitchX = cellW + GAP_PX;
+  const pitchY = cellH + GAP_PX;
+
+  const totalSpanW = cols * cellW + (cols - 1) * GAP_PX;
+  const totalSpanH = rows * cellH + (rows - 1) * GAP_PX;
+
+  const originX = Math.floor((PAGE_W_PX - totalSpanW) / 2); // ~37 px (~3.1 mm)
+  const originY = Math.floor((PAGE_H_PX - totalSpanH) / 2); // ~36-38 px (~3.1 mm)
 
   return {
     count,
     cols,
     rows,
+    cellW,
+    cellH,
+    cellWMm: cellW / MM_TO_PX,
+    cellHMm: cellH / MM_TO_PX,
+    gapPx: GAP_PX,
+    pitchX,
+    pitchY,
     originX,
     originY,
     originXMm: originX / MM_TO_PX,
     originYMm: originY / MM_TO_PX,
   };
-}
-
-export function getStickerPlacements(
-  items: { name: string; image_url: string }[],
-  count: SheetCount
-): StickerPlacement[] {
-  const layout = getSheetLayout(count);
-  return items.slice(0, count).map((item, i) => {
-    const col = i % layout.cols;
-    const row = Math.floor(i / layout.cols);
-    const cellX = layout.originX + col * PITCH_PX + HALF_GAP_PX;
-    const cellY = layout.originY + row * PITCH_PX + HALF_GAP_PX;
-
-    return {
-      slotIndex: i,
-      name: item.name,
-      imageUrl: item.image_url,
-      cellX,
-      cellY,
-      cellXMm: cellX / MM_TO_PX,
-      cellYMm: cellY / MM_TO_PX,
-    };
-  });
 }
 
 export function loadBrowserImage(url: string): Promise<HTMLImageElement | null> {
@@ -116,6 +125,145 @@ export function loadBrowserImage(url: string): Promise<HTMLImageElement | null> 
     };
     img.src = url;
   });
+}
+
+/**
+ * Inspects a sticker image to compute its tight content bounding box (removing empty padding)
+ * so every sticker maximizes its allocated A3 cell dimensions.
+ */
+export function detectStickerCropBounds(img: HTMLImageElement): CropBounds {
+  const nw = img.naturalWidth || 1;
+  const nh = img.naturalHeight || 1;
+  const PROBE = 256;
+  const scale = Math.min(PROBE / nw, PROBE / nh, 1);
+  const pw = Math.max(1, Math.round(nw * scale));
+  const ph = Math.max(1, Math.round(nh * scale));
+
+  const c = document.createElement("canvas");
+  c.width = pw;
+  c.height = ph;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  if (!ctx) {
+    return { sx: 0, sy: 0, sw: nw, sh: nh, hasAlphaCutout: true };
+  }
+
+  ctx.clearRect(0, 0, pw, ph);
+  ctx.drawImage(img, 0, 0, pw, ph);
+  const data = ctx.getImageData(0, 0, pw, ph).data;
+
+  let transparentBorder = 0;
+  let borderTotal = 0;
+  for (let x = 0; x < pw; x++) {
+    for (const y of [0, ph - 1]) {
+      borderTotal++;
+      if (data[(y * pw + x) * 4 + 3] < 32) transparentBorder++;
+    }
+  }
+  for (let y = 1; y < ph - 1; y++) {
+    for (const x of [0, pw - 1]) {
+      borderTotal++;
+      if (data[(y * pw + x) * 4 + 3] < 32) transparentBorder++;
+    }
+  }
+
+  const hasAlphaCutout = borderTotal > 0 && transparentBorder / borderTotal > 0.08;
+
+  let minX = pw;
+  let maxX = -1;
+  let minY = ph;
+  let maxY = -1;
+  let refBgRgb: [number, number, number] | undefined;
+
+  if (hasAlphaCutout) {
+    for (let y = 0; y < ph; y++) {
+      for (let x = 0; x < pw; x++) {
+        if (data[(y * pw + x) * 4 + 3] >= 12) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+  } else {
+    const corners = [
+      0,
+      (pw - 1) * 4,
+      ((ph - 1) * pw) * 4,
+      ((ph - 1) * pw + (pw - 1)) * 4,
+    ];
+    const r0 = data[corners[0]];
+    const g0 = data[corners[0] + 1];
+    const b0 = data[corners[0] + 2];
+    const uniform = corners.every(
+      (idx) => Math.hypot(data[idx] - r0, data[idx + 1] - g0, data[idx + 2] - b0) < 42
+    );
+
+    if (uniform) {
+      refBgRgb = [r0, g0, b0];
+      const visited = new Uint8Array(pw * ph);
+      const bg = new Uint8Array(pw * ph);
+      const queue = new Int32Array(pw * ph);
+      let head = 0;
+      let tail = 0;
+
+      for (let x = 0; x < pw; x++) {
+        queue[tail++] = x;
+        queue[tail++] = (ph - 1) * pw + x;
+      }
+      for (let y = 1; y < ph - 1; y++) {
+        queue[tail++] = y * pw;
+        queue[tail++] = y * pw + (pw - 1);
+      }
+
+      while (head < tail) {
+        const idx = queue[head++];
+        if (visited[idx]) continue;
+        visited[idx] = 1;
+        const p = idx * 4;
+        const dist = Math.hypot(data[p] - r0, data[p + 1] - g0, data[p + 2] - b0);
+        if (data[p + 3] >= 32 && dist > 34) continue;
+        bg[idx] = 1;
+        const x = idx % pw;
+        const y = (idx - x) / pw;
+        if (x > 0 && !visited[idx - 1]) queue[tail++] = idx - 1;
+        if (x < pw - 1 && !visited[idx + 1]) queue[tail++] = idx + 1;
+        if (y > 0 && !visited[idx - pw]) queue[tail++] = idx - pw;
+        if (y < ph - 1 && !visited[idx + pw]) queue[tail++] = idx + pw;
+      }
+
+      for (let y = 0; y < ph; y++) {
+        for (let x = 0; x < pw; x++) {
+          if (!bg[y * pw + x]) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+    }
+  }
+
+  if (maxX < minX || maxY < minY) {
+    return { sx: 0, sy: 0, sw: nw, sh: nh, hasAlphaCutout, refBgRgb };
+  }
+
+  const inv = 1 / scale;
+  const padPx = 2 * inv;
+  const sx = Math.max(0, Math.floor(minX * inv - padPx));
+  const sy = Math.max(0, Math.floor(minY * inv - padPx));
+  const ex = Math.min(nw, Math.ceil((maxX + 1) * inv + padPx));
+  const ey = Math.min(nh, Math.ceil((maxY + 1) * inv + padPx));
+
+  return {
+    sx,
+    sy,
+    sw: Math.max(1, ex - sx),
+    sh: Math.max(1, ey - sy),
+    hasAlphaCutout,
+    refBgRgb,
+  };
 }
 
 function polygonSignedArea(pts: Point2D[]): number {
@@ -134,9 +282,7 @@ function perpDistance(p: Point2D, a: Point2D, b: Point2D): number {
   const lenSq = dx * dx + dy * dy;
   if (lenSq === 0) return Math.hypot(p.x - a.x, p.y - a.y);
   const t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq;
-  const projX = a.x + t * dx;
-  const projY = a.y + t * dy;
-  return Math.hypot(p.x - projX, p.y - projY);
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
 }
 
 function rdpOpen(pts: Point2D[], epsilon: number): Point2D[] {
@@ -161,7 +307,6 @@ function rdpOpen(pts: Point2D[], epsilon: number): Point2D[] {
 
 function simplifyClosedPolygon(pts: Point2D[], epsilon: number): Point2D[] {
   if (pts.length < 4) return pts;
-  // Split closed polygon at the two farthest opposite points from index 0
   let maxD = -1;
   let splitIdx = Math.floor(pts.length / 2);
   for (let i = 1; i < pts.length; i++) {
@@ -177,7 +322,7 @@ function simplifyClosedPolygon(pts: Point2D[], epsilon: number): Point2D[] {
   return combined.length >= 3 ? combined : pts;
 }
 
-function chaikinClosed(pts: Point2D[], passes = 2): Point2D[] {
+function chaikinClosed(pts: Point2D[], passes = 1): Point2D[] {
   let curr = pts;
   for (let p = 0; p < passes; p++) {
     if (curr.length < 3) break;
@@ -193,18 +338,84 @@ function chaikinClosed(pts: Point2D[], passes = 2): Point2D[] {
   return curr;
 }
 
+// 1D Squared Euclidean Distance Transform (Felzenszwalb & Huttenlocher)
+function edt1d(f: Float32Array, n: number, d: Float32Array) {
+  const v = new Int32Array(n);
+  const z = new Float32Array(n + 1);
+  let k = 0;
+  v[0] = 0;
+  z[0] = -1e12;
+  z[1] = 1e12;
+
+  for (let q = 1; q < n; q++) {
+    let s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+    while (s <= z[k]) {
+      k--;
+      s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+    }
+    k++;
+    v[k] = q;
+    z[k] = s;
+    z[k + 1] = 1e12;
+  }
+
+  k = 0;
+  for (let q = 0; q < n; q++) {
+    while (z[k + 1] < q) k++;
+    const dx = q - v[k];
+    d[q] = dx * dx + f[v[k]];
+  }
+}
+
+function compute2dEuclideanDistance(mask: Uint8Array, targetVal: number, w: number, h: number): Float32Array {
+  const INF = 1e9;
+  const grid = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    grid[i] = mask[i] === targetVal ? 0 : INF;
+  }
+
+  const colF = new Float32Array(h);
+  const colD = new Float32Array(h);
+  for (let x = 0; x < w; x++) {
+    for (let y = 0; y < h; y++) colF[y] = grid[y * w + x];
+    edt1d(colF, h, colD);
+    for (let y = 0; y < h; y++) grid[y * w + x] = colD[y];
+  }
+
+  const rowF = new Float32Array(w);
+  const rowD = new Float32Array(w);
+  for (let y = 0; y < h; y++) {
+    const off = y * w;
+    for (let x = 0; x < w; x++) rowF[x] = grid[off + x];
+    edt1d(rowF, w, rowD);
+    for (let x = 0; x < w; x++) grid[off + x] = Math.sqrt(rowD[x]);
+  }
+
+  return grid;
+}
+
 /**
- * Traces smooth closed die-cut contour loops around a single sticker image,
- * returned in cell-local millimeter coordinates [0..CELL_MM].
+ * Extracts smooth sub-pixel die-cut contours around a tight-cropped sticker placed
+ * inside [cellWMm x cellHMm] using an exact Euclidean Signed Distance Field + Marching Squares.
+ * Works cleanly even at offsetMm = 0 without eroding or missing image boundaries.
  */
-export function extractStickerContours(
-  img: HTMLImageElement,
-  offsetMm = 0.5
-): Point2D[][] {
-  const GRID = 220;
-  const PAD = 12;
-  const W = GRID + PAD * 2;
-  const H = GRID + PAD * 2;
+export function extractStickerContours(params: {
+  img: HTMLImageElement;
+  crop: CropBounds;
+  cellWMm: number;
+  cellHMm: number;
+  offsetMm: number;
+  rotate90: boolean;
+}): Point2D[][] {
+  const { img, crop, cellWMm, cellHMm, offsetMm, rotate90 } = params;
+
+  const PX_PER_MM = 4.5;
+  const PAD_MM = 4.0;
+  const gridW = Math.round(cellWMm * PX_PER_MM);
+  const gridH = Math.round(cellHMm * PX_PER_MM);
+  const padPx = Math.round(PAD_MM * PX_PER_MM);
+  const W = gridW + padPx * 2;
+  const H = gridH + padPx * 2;
 
   const offCanvas = document.createElement("canvas");
   offCanvas.width = W;
@@ -212,192 +423,151 @@ export function extractStickerContours(
   const ctx = offCanvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) return [];
 
-  const nw = img.naturalWidth || 1;
-  const nh = img.naturalHeight || 1;
-  const scale = Math.min(GRID / nw, GRID / nh);
-  const drawW = nw * scale;
-  const drawH = nh * scale;
-  const drawX = PAD + (GRID - drawW) / 2;
-  const drawY = PAD + (GRID - drawH) / 2;
+  const effSw = rotate90 ? crop.sh : crop.sw;
+  const effSh = rotate90 ? crop.sw : crop.sh;
+  const scale = Math.min(gridW / effSw, gridH / effSh);
+  const drawW = effSw * scale;
+  const drawH = effSh * scale;
+  const drawX = padPx + (gridW - drawW) / 2;
+  const drawY = padPx + (gridH - drawH) / 2;
 
   ctx.clearRect(0, 0, W, H);
-  ctx.drawImage(img, drawX, drawY, drawW, drawH);
+  if (rotate90) {
+    ctx.save();
+    ctx.translate(padPx + gridW / 2, padPx + gridH / 2);
+    ctx.rotate(Math.PI / 2);
+    ctx.drawImage(
+      img,
+      crop.sx,
+      crop.sy,
+      crop.sw,
+      crop.sh,
+      -drawH / 2,
+      -drawW / 2,
+      drawH,
+      drawW
+    );
+    ctx.restore();
+  } else {
+    ctx.drawImage(img, crop.sx, crop.sy, crop.sw, crop.sh, drawX, drawY, drawW, drawH);
+  }
 
-  const imgData = ctx.getImageData(0, 0, W, H).data;
+  const data = ctx.getImageData(0, 0, W, H).data;
   const fg = new Uint8Array(W * H);
 
-  const minX = Math.max(1, Math.floor(drawX));
-  const maxX = Math.min(W - 2, Math.ceil(drawX + drawW) - 1);
-  const minY = Math.max(1, Math.floor(drawY));
-  const maxY = Math.min(H - 2, Math.ceil(drawY + drawH) - 1);
-
-  // Detect if the sticker has meaningful alpha transparency around its bounding edge
-  let transparentBorderCount = 0;
-  let borderSamples = 0;
-  for (let x = minX; x <= maxX; x++) {
-    for (const y of [minY, maxY]) {
-      borderSamples++;
-      if (imgData[(y * W + x) * 4 + 3] < 32) transparentBorderCount++;
-    }
-  }
-  for (let y = minY; y <= maxY; y++) {
-    for (const x of [minX, maxX]) {
-      borderSamples++;
-      if (imgData[(y * W + x) * 4 + 3] < 32) transparentBorderCount++;
-    }
-  }
-
-  const hasAlphaCutout = borderSamples > 0 && transparentBorderCount / borderSamples > 0.08;
-
-  if (hasAlphaCutout) {
+  if (crop.hasAlphaCutout) {
     for (let y = 1; y < H - 1; y++) {
       for (let x = 1; x < W - 1; x++) {
-        const alpha = imgData[(y * W + x) * 4 + 3];
-        if (alpha >= 36) fg[y * W + x] = 1;
+        if (data[(y * W + x) * 4 + 3] >= 12) {
+          fg[y * W + x] = 1;
+        }
       }
+    }
+  } else if (crop.refBgRgb) {
+    const [r0, g0, b0] = crop.refBgRgb;
+    const minX = Math.max(1, Math.floor(drawX));
+    const maxX = Math.min(W - 2, Math.ceil(drawX + drawW) - 1);
+    const minY = Math.max(1, Math.floor(drawY));
+    const maxY = Math.min(H - 2, Math.ceil(drawY + drawH) - 1);
+    for (let y = minY; y <= maxY; y++) {
+      for (let x = minX; x <= maxX; x++) {
+        fg[y * W + x] = 1;
+      }
+    }
+    const visited = new Uint8Array(W * H);
+    const q = new Int32Array(W * H);
+    let qh = 0;
+    let qt = 0;
+    for (let x = minX; x <= maxX; x++) {
+      q[qt++] = minY * W + x;
+      q[qt++] = maxY * W + x;
+    }
+    for (let y = minY + 1; y < maxY; y++) {
+      q[qt++] = y * W + minX;
+      q[qt++] = y * W + maxX;
+    }
+    while (qh < qt) {
+      const idx = q[qh++];
+      if (visited[idx]) continue;
+      visited[idx] = 1;
+      const p = idx * 4;
+      const dist = Math.hypot(data[p] - r0, data[p + 1] - g0, data[p + 2] - b0);
+      if (data[p + 3] >= 24 && dist > 34) continue;
+      fg[idx] = 0;
+      const x = idx % W;
+      const y = (idx - x) / W;
+      if (x > minX && !visited[idx - 1]) q[qt++] = idx - 1;
+      if (x < maxX && !visited[idx + 1]) q[qt++] = idx + 1;
+      if (y > minY && !visited[idx - W]) q[qt++] = idx - W;
+      if (y < maxY && !visited[idx + W]) q[qt++] = idx + W;
     }
   } else {
-    // Opaque image fallback: check if corners share a uniform solid backdrop to flood-remove
-    const corners = [
-      (minY * W + minX) * 4,
-      (minY * W + maxX) * 4,
-      (maxY * W + minX) * 4,
-      (maxY * W + maxX) * 4,
-    ];
-    const refR = imgData[corners[0]];
-    const refG = imgData[corners[0] + 1];
-    const refB = imgData[corners[0] + 2];
-    const cornersUniform = corners.every((c) => {
-      const dr = imgData[c] - refR;
-      const dg = imgData[c + 1] - refG;
-      const db = imgData[c + 2] - refB;
-      return Math.hypot(dr, dg, db) < 42;
-    });
-
-    if (cornersUniform) {
-      // Fill whole drawn rectangle as foreground, then strip outer uniform color via BFS
-      for (let y = minY; y <= maxY; y++) {
-        for (let x = minX; x <= maxX; x++) {
-          fg[y * W + x] = 1;
-        }
-      }
-      const visited = new Uint8Array(W * H);
-      const queue = new Int32Array(W * H);
-      let head = 0;
-      let tail = 0;
+    const minX = Math.max(1, Math.floor(drawX));
+    const maxX = Math.min(W - 2, Math.ceil(drawX + drawW) - 1);
+    const minY = Math.max(1, Math.floor(drawY));
+    const maxY = Math.min(H - 2, Math.ceil(drawY + drawH) - 1);
+    for (let y = minY; y <= maxY; y++) {
       for (let x = minX; x <= maxX; x++) {
-        queue[tail++] = minY * W + x;
-        queue[tail++] = maxY * W + x;
-      }
-      for (let y = minY + 1; y < maxY; y++) {
-        queue[tail++] = y * W + minX;
-        queue[tail++] = y * W + maxX;
-      }
-      while (head < tail) {
-        const idx = queue[head++];
-        if (visited[idx]) continue;
-        visited[idx] = 1;
-        const p = idx * 4;
-        if (imgData[p + 3] < 32) {
-          fg[idx] = 0;
-        } else {
-          const dist = Math.hypot(
-            imgData[p] - refR,
-            imgData[p + 1] - refG,
-            imgData[p + 2] - refB
-          );
-          if (dist > 34) continue;
-          fg[idx] = 0;
-        }
-        const x = idx % W;
-        const y = (idx - x) / W;
-        if (x > minX && !visited[idx - 1]) queue[tail++] = idx - 1;
-        if (x < maxX && !visited[idx + 1]) queue[tail++] = idx + 1;
-        if (y > minY && !visited[idx - W]) queue[tail++] = idx - W;
-        if (y < maxY && !visited[idx + W]) queue[tail++] = idx + W;
-      }
-    } else {
-      for (let y = minY; y <= maxY; y++) {
-        for (let x = minX; x <= maxX; x++) {
-          fg[y * W + x] = 1;
-        }
+        fg[y * W + x] = 1;
       }
     }
   }
 
-  // Morphological dilation (at least 1px close to bridge micro-pinholes, plus bleed offset)
-  const pxPerMm = GRID / CELL_MM;
-  const radiusPx = Math.max(0, Math.round(offsetMm * pxPerMm));
-  const effRadius = Math.max(1, radiusPx);
-  const dilated = new Uint8Array(W * H);
-
-  const offsets: [number, number][] = [];
-  for (let dy = -effRadius; dy <= effRadius; dy++) {
-    for (let dx = -effRadius; dx <= effRadius; dx++) {
-      if (dx * dx + dy * dy <= effRadius * effRadius + 0.5) {
-        offsets.push([dx, dy]);
-      }
-    }
-  }
-
-  for (let y = 1; y < H - 1; y++) {
-    for (let x = 1; x < W - 1; x++) {
-      if (fg[y * W + x] === 1) {
-        for (let k = 0; k < offsets.length; k++) {
-          const nx = x + offsets[k][0];
-          const ny = y + offsets[k][1];
-          if (nx >= 1 && nx < W - 1 && ny >= 1 && ny < H - 1) {
-            dilated[ny * W + nx] = 1;
+  // Filter out tiny isolated alpha specks (< 20 px)
+  const compSeen = new Uint8Array(W * H);
+  const compQueue = new Int32Array(W * H);
+  for (let i = 0; i < W * H; i++) {
+    if (fg[i] === 1 && !compSeen[i]) {
+      let ch = 0;
+      let ct = 0;
+      compSeen[i] = 1;
+      compQueue[ct++] = i;
+      while (ch < ct) {
+        const cur = compQueue[ch++];
+        const x = cur % W;
+        const y = (cur - x) / W;
+        const nbs = [
+          x > 0 ? cur - 1 : -1,
+          x < W - 1 ? cur + 1 : -1,
+          y > 0 ? cur - W : -1,
+          y < H - 1 ? cur + W : -1,
+        ];
+        for (let n = 0; n < 4; n++) {
+          const nb = nbs[n];
+          if (nb >= 0 && !compSeen[nb] && fg[nb] === 1) {
+            compSeen[nb] = 1;
+            compQueue[ct++] = nb;
           }
         }
       }
-    }
-  }
-
-  // If offsetMm === 0, erode 1px back so silhouette stays tight while keeping pinholes bridged
-  const morphed = new Uint8Array(W * H);
-  if (radiusPx === 0) {
-    for (let y = 1; y < H - 1; y++) {
-      for (let x = 1; x < W - 1; x++) {
-        const idx = y * W + x;
-        if (
-          dilated[idx] &&
-          dilated[idx - 1] &&
-          dilated[idx + 1] &&
-          dilated[idx - W] &&
-          dilated[idx + W]
-        ) {
-          morphed[idx] = 1;
-        }
+      if (ct < 20) {
+        for (let k = 0; k < ct; k++) fg[compQueue[k]] = 0;
       }
     }
-  } else {
-    morphed.set(dilated);
   }
 
-  // Outer flood-fill on inverted mask to remove interior holes (single outer cut boundary)
+  // Outer flood-fill on background to close interior pinholes into a continuous silhouette
   const outsideBg = new Uint8Array(W * H);
   const bfsQueue = new Int32Array(W * H);
-  let qh = 0;
-  let qt = 0;
+  let bh = 0;
+  let bt = 0;
   outsideBg[0] = 1;
-  bfsQueue[qt++] = 0;
-
-  while (qh < qt) {
-    const idx = bfsQueue[qh++];
-    const x = idx % W;
-    const y = (idx - x) / W;
-    const neighbors = [
-      x > 0 ? idx - 1 : -1,
-      x < W - 1 ? idx + 1 : -1,
-      y > 0 ? idx - W : -1,
-      y < H - 1 ? idx + W : -1,
+  bfsQueue[bt++] = 0;
+  while (bh < bt) {
+    const cur = bfsQueue[bh++];
+    const x = cur % W;
+    const y = (cur - x) / W;
+    const nbs = [
+      x > 0 ? cur - 1 : -1,
+      x < W - 1 ? cur + 1 : -1,
+      y > 0 ? cur - W : -1,
+      y < H - 1 ? cur + W : -1,
     ];
     for (let n = 0; n < 4; n++) {
-      const nb = neighbors[n];
-      if (nb >= 0 && !outsideBg[nb] && morphed[nb] === 0) {
+      const nb = nbs[n];
+      if (nb >= 0 && !outsideBg[nb] && fg[nb] === 0) {
         outsideBg[nb] = 1;
-        bfsQueue[qt++] = nb;
+        bfsQueue[bt++] = nb;
       }
     }
   }
@@ -407,108 +577,182 @@ export function extractStickerContours(
     solid[i] = outsideBg[i] ? 0 : 1;
   }
 
-  // Extract directed boundary half-edges around solid pixels (CW in screen Y-down coords)
-  const adj = new Map<number, number[]>();
-  const addEdge = (x1: number, y1: number, x2: number, y2: number) => {
-    const k1 = y1 * (W + 1) + x1;
-    const k2 = y2 * (W + 1) + x2;
-    const arr = adj.get(k1);
-    if (arr) arr.push(k2);
-    else adj.set(k1, [k2]);
+  const distOut = compute2dEuclideanDistance(solid, 1, W, H);
+  const distIn = compute2dEuclideanDistance(solid, 0, W, H);
+  const sdf = new Float32Array(W * H);
+  for (let i = 0; i < W * H; i++) {
+    sdf[i] = solid[i] === 1 ? -distIn[i] : distOut[i];
+  }
+
+  const iso = offsetMm <= 0 ? 0.35 : Math.max(0.35, offsetMm * PX_PER_MM);
+
+  type EdgeKey = string;
+  const edgePt = (ax: number, ay: number, va: number, bx: number, by: number, vb: number): [EdgeKey, Point2D] => {
+    const denom = vb - va;
+    const t = Math.abs(denom) < 1e-6 ? 0.5 : Math.min(1, Math.max(0, (iso - va) / denom));
+    const px = ax + t * (bx - ax);
+    const py = ay + t * (by - ay);
+    const key = `${Math.round(px * 1000)}_${Math.round(py * 1000)}`;
+    return [key, { x: px, y: py }];
   };
 
-  for (let y = 1; y < H - 1; y++) {
-    for (let x = 1; x < W - 1; x++) {
-      if (solid[y * W + x] === 0) continue;
-      if (solid[(y - 1) * W + x] === 0) addEdge(x, y, x + 1, y);
-      if (solid[y * W + x + 1] === 0) addEdge(x + 1, y, x + 1, y + 1);
-      if (solid[(y + 1) * W + x] === 0) addEdge(x + 1, y + 1, x, y + 1);
-      if (solid[y * W + x - 1] === 0) addEdge(x, y + 1, x, y);
+  const adj = new Map<EdgeKey, EdgeKey[]>();
+  const coords = new Map<EdgeKey, Point2D>();
+  const linkSeg = (p1: [EdgeKey, Point2D], p2: [EdgeKey, Point2D]) => {
+    if (p1[0] === p2[0]) return;
+    coords.set(p1[0], p1[1]);
+    coords.set(p2[0], p2[1]);
+    const a1 = adj.get(p1[0]);
+    if (a1) a1.push(p2[0]);
+    else adj.set(p1[0], [p2[0]]);
+    const a2 = adj.get(p2[0]);
+    if (a2) a2.push(p1[0]);
+    else adj.set(p2[0], [p1[0]]);
+  };
+
+  for (let y = 0; y < H - 1; y++) {
+    for (let x = 0; x < W - 1; x++) {
+      const v0 = sdf[y * W + x];
+      const v1 = sdf[y * W + (x + 1)];
+      const v2 = sdf[(y + 1) * W + (x + 1)];
+      const v3 = sdf[(y + 1) * W + x];
+
+      const b0 = v0 < iso ? 8 : 0;
+      const b1 = v1 < iso ? 4 : 0;
+      const b2 = v2 < iso ? 2 : 0;
+      const b3 = v3 < iso ? 1 : 0;
+      const code = b0 | b1 | b2 | b3;
+      if (code === 0 || code === 15) continue;
+
+      const top = () => edgePt(x, y, v0, x + 1, y, v1);
+      const right = () => edgePt(x + 1, y, v1, x + 1, y + 1, v2);
+      const bottom = () => edgePt(x + 1, y + 1, v2, x, y + 1, v3);
+      const left = () => edgePt(x, y + 1, v3, x, y, v0);
+
+      switch (code) {
+        case 1:
+        case 14:
+          linkSeg(bottom(), left());
+          break;
+        case 2:
+        case 13:
+          linkSeg(right(), bottom());
+          break;
+        case 3:
+        case 12:
+          linkSeg(right(), left());
+          break;
+        case 4:
+        case 11:
+          linkSeg(top(), right());
+          break;
+        case 6:
+        case 9:
+          linkSeg(top(), bottom());
+          break;
+        case 7:
+        case 8:
+          linkSeg(top(), left());
+          break;
+        case 5: {
+          const avg = 0.25 * (v0 + v1 + v2 + v3);
+          if (avg < iso) {
+            linkSeg(top(), left());
+            linkSeg(right(), bottom());
+          } else {
+            linkSeg(top(), right());
+            linkSeg(bottom(), left());
+          }
+          break;
+        }
+        case 10: {
+          const avg = 0.25 * (v0 + v1 + v2 + v3);
+          if (avg < iso) {
+            linkSeg(top(), right());
+            linkSeg(bottom(), left());
+          } else {
+            linkSeg(top(), left());
+            linkSeg(right(), bottom());
+          }
+          break;
+        }
+      }
     }
   }
 
+  const visitedEdges = new Set<string>();
+  const edgePairId = (u: string, v: string) => (u < v ? `${u}|${v}` : `${v}|${u}`);
   const loops: Point2D[][] = [];
-  const decode = (k: number): Point2D => {
-    const x = k % (W + 1);
-    const y = (k - x) / (W + 1);
-    return { x, y };
-  };
 
-  for (const [startKey, targets] of adj.entries()) {
-    while (targets.length > 0) {
-      const firstNext = targets.pop()!;
-      const rawRing: number[] = [startKey];
-      let prev = startKey;
-      let curr = firstNext;
+  for (const start of adj.keys()) {
+    const nbrs = adj.get(start) || [];
+    for (const next of nbrs) {
+      if (visitedEdges.has(edgePairId(start, next))) continue;
+      const ring: Point2D[] = [coords.get(start)!, coords.get(next)!];
+      visitedEdges.add(edgePairId(start, next));
+      let prev = start;
+      let curr = next;
       let guard = 0;
 
-      while (curr !== startKey && guard < 100000) {
+      while (curr !== start && guard < 100000) {
         guard++;
-        rawRing.push(curr);
-        const candidates = adj.get(curr);
-        if (!candidates || candidates.length === 0) break;
-
-        let chosenIdx = candidates.length - 1;
-        if (candidates.length > 1) {
-          // Pick right-most turn in screen coords to prevent cross-loop pinch artifacts
-          const pPrev = decode(prev);
-          const pCurr = decode(curr);
-          const inAngle = Math.atan2(pCurr.y - pPrev.y, pCurr.x - pPrev.x);
-          let bestTurn = Infinity;
-          for (let ci = 0; ci < candidates.length; ci++) {
-            const pCand = decode(candidates[ci]);
-            const outAngle = Math.atan2(pCand.y - pCurr.y, pCand.x - pCurr.x);
-            let turn = outAngle - inAngle;
-            while (turn <= -Math.PI) turn += Math.PI * 2;
-            while (turn > Math.PI) turn -= Math.PI * 2;
-            if (turn < bestTurn) {
-              bestTurn = turn;
-              chosenIdx = ci;
-            }
+        const cand = adj.get(curr) || [];
+        let picked: string | null = null;
+        for (const c of cand) {
+          if (c !== prev && !visitedEdges.has(edgePairId(curr, c))) {
+            picked = c;
+            break;
           }
         }
-        const nextNode = candidates.splice(chosenIdx, 1)[0];
+        if (!picked) {
+          if (cand.includes(start) && !visitedEdges.has(edgePairId(curr, start))) {
+            visitedEdges.add(edgePairId(curr, start));
+          }
+          break;
+        }
+        visitedEdges.add(edgePairId(curr, picked));
+        if (picked === start) break;
+        ring.push(coords.get(picked)!);
         prev = curr;
-        curr = nextNode;
+        curr = picked;
       }
 
-      if (rawRing.length < 8) continue;
-      const pts = rawRing.map(decode);
-      const area = Math.abs(polygonSignedArea(pts));
-      if (area < 25) continue; // Ignore tiny isolated alpha specks
+      if (ring.length < 6) continue;
+      const area = Math.abs(polygonSignedArea(ring));
+      if (area < 30) continue;
 
-      const simplified = simplifyClosedPolygon(pts, 0.85);
-      const smoothed = chaikinClosed(simplified, 2);
-      const cleaned = simplifyClosedPolygon(smoothed, 0.22);
+      const rdp1 = simplifyClosedPolygon(ring, 0.55);
+      const smooth = chaikinClosed(rdp1, 1);
+      const finalRing = simplifyClosedPolygon(smooth, 0.25);
 
-      const mmLoop = cleaned.map((pt) => ({
-        x: ((pt.x - PAD) / GRID) * CELL_MM,
-        y: ((pt.y - PAD) / GRID) * CELL_MM,
-      }));
-      loops.push(mmLoop);
+      loops.push(
+        finalRing.map((pt) => ({
+          x: (pt.x - padPx) / PX_PER_MM,
+          y: (pt.y - padPx) / PX_PER_MM,
+        }))
+      );
     }
   }
 
-  // Fallback rectangle if completely empty/corrupt image
   if (loops.length === 0) {
     return [
       [
         { x: 0, y: 0 },
-        { x: CELL_MM, y: 0 },
-        { x: CELL_MM, y: CELL_MM },
-        { x: 0, y: CELL_MM },
+        { x: cellWMm, y: 0 },
+        { x: cellWMm, y: cellHMm },
+        { x: 0, y: cellHMm },
       ],
     ];
   }
 
-  // Largest primary loop first
   loops.sort((a, b) => Math.abs(polygonSignedArea(b)) - Math.abs(polygonSignedArea(a)));
   return loops;
 }
 
 /**
- * Renders the 300 DPI A3 canvas (3508 x 4961 px) with NO grid lines,
- * supporting transparent / white / black backgrounds and artwork / cutout-only / both modes.
+ * Renders the 300 DPI A3 canvas (3508 x 4961 px) maximizing A3 utilization,
+ * auto-trimming transparent padding, optionally auto-rotating wide stickers,
+ * with NO grid lines, supporting Transparent / White / Black & Artwork / Cutout modes.
  */
 export async function renderA3SheetCanvas(params: {
   canvas: HTMLCanvasElement;
@@ -519,7 +763,9 @@ export async function renderA3SheetCanvas(params: {
   offsetMm: number;
   strokeColor: string;
   strokeWidthMm: number;
+  autoRotateFit?: boolean;
   cachedImages?: Map<string, HTMLImageElement | null>;
+  cachedCrops?: Map<string, CropBounds>;
   cachedContours?: Map<string, Point2D[][]>;
 }): Promise<{
   placements: StickerPlacement[];
@@ -534,7 +780,9 @@ export async function renderA3SheetCanvas(params: {
     offsetMm,
     strokeColor,
     strokeWidthMm,
+    autoRotateFit = false,
     cachedImages,
+    cachedCrops,
     cachedContours,
   } = params;
 
@@ -545,7 +793,6 @@ export async function renderA3SheetCanvas(params: {
     return { placements: [], contoursPerSlot: [] };
   }
 
-  // Clear or fill sheet background (NO grid lines drawn anywhere)
   ctx.clearRect(0, 0, PAGE_W_PX, PAGE_H_PX);
   if (backgroundMode === "white") {
     ctx.fillStyle = "#FFFFFF";
@@ -555,57 +802,124 @@ export async function renderA3SheetCanvas(params: {
     ctx.fillRect(0, 0, PAGE_W_PX, PAGE_H_PX);
   }
 
-  const placements = getStickerPlacements(stickers, count);
-  const contoursPerSlot: Point2D[][][] = [];
+  const layout = getSheetLayout(count);
+  const items = stickers.slice(0, count);
   const needArtwork = contentMode === "stickers" || contentMode === "both";
   const needContours = contentMode === "cutout" || contentMode === "both";
 
   const images = await Promise.all(
-    placements.map(async (p) => {
-      if (cachedImages?.has(p.imageUrl)) {
-        return cachedImages.get(p.imageUrl) || null;
+    items.map(async (item) => {
+      if (cachedImages?.has(item.image_url)) {
+        return cachedImages.get(item.image_url) || null;
       }
-      const img = await loadBrowserImage(p.imageUrl);
-      cachedImages?.set(p.imageUrl, img);
+      const img = await loadBrowserImage(item.image_url);
+      cachedImages?.set(item.image_url, img);
       return img;
     })
   );
 
-  for (let i = 0; i < placements.length; i++) {
-    const placement = placements[i];
-    const img = images[i];
+  const placements: StickerPlacement[] = [];
+  const contoursPerSlot: Point2D[][][] = [];
 
-    // 1. Draw sticker artwork inside the 50x50mm slot (aspect-contain)
-    if (needArtwork && img && img.naturalWidth > 0) {
-      const scale = Math.min(CELL_PX / img.naturalWidth, CELL_PX / img.naturalHeight);
-      const drawW = img.naturalWidth * scale;
-      const drawH = img.naturalHeight * scale;
-      const drawX = placement.cellX + (CELL_PX - drawW) / 2;
-      const drawY = placement.cellY + (CELL_PX - drawH) / 2;
-      ctx.drawImage(img, drawX, drawY, drawW, drawH);
+  for (let i = 0; i < items.length; i++) {
+    const col = i % layout.cols;
+    const row = Math.floor(i / layout.cols);
+    const cellX = layout.originX + col * layout.pitchX;
+    const cellY = layout.originY + row * layout.pitchY;
+    const cellXMm = cellX / MM_TO_PX;
+    const cellYMm = cellY / MM_TO_PX;
+
+    const img = images[i];
+    let crop: CropBounds = { sx: 0, sy: 0, sw: 1, sh: 1, hasAlphaCutout: true };
+    if (img && img.naturalWidth > 0) {
+      if (cachedCrops?.has(items[i].image_url)) {
+        crop = cachedCrops.get(items[i].image_url)!;
+      } else {
+        crop = detectStickerCropBounds(img);
+        cachedCrops?.set(items[i].image_url, crop);
+      }
     }
 
-    // 2. Always compute contours so plotter formats stay ready even in Stickers Only mode
+    let rotate90 = false;
+    if (autoRotateFit && img && img.naturalWidth > 0) {
+      const normalScale = Math.min(layout.cellW / crop.sw, layout.cellH / crop.sh);
+      const rotatedScale = Math.min(layout.cellW / crop.sh, layout.cellH / crop.sw);
+      if (rotatedScale > normalScale * 1.1) {
+        rotate90 = true;
+      }
+    }
+
+    placements.push({
+      slotIndex: i,
+      name: items[i].name,
+      imageUrl: items[i].image_url,
+      cellX,
+      cellY,
+      cellW: layout.cellW,
+      cellH: layout.cellH,
+      cellXMm,
+      cellYMm,
+      cellWMm: layout.cellWMm,
+      cellHMm: layout.cellHMm,
+      rotate90,
+    });
+
+    if (needArtwork && img && img.naturalWidth > 0) {
+      const effW = rotate90 ? crop.sh : crop.sw;
+      const effH = rotate90 ? crop.sw : crop.sh;
+      const scale = Math.min(layout.cellW / effW, layout.cellH / effH);
+      const drawW = effW * scale;
+      const drawH = effH * scale;
+      const drawX = cellX + (layout.cellW - drawW) / 2;
+      const drawY = cellY + (layout.cellH - drawH) / 2;
+
+      if (rotate90) {
+        ctx.save();
+        ctx.translate(cellX + layout.cellW / 2, cellY + layout.cellH / 2);
+        ctx.rotate(Math.PI / 2);
+        ctx.drawImage(
+          img,
+          crop.sx,
+          crop.sy,
+          crop.sw,
+          crop.sh,
+          -drawH / 2,
+          -drawW / 2,
+          drawH,
+          drawW
+        );
+        ctx.restore();
+      } else {
+        ctx.drawImage(img, crop.sx, crop.sy, crop.sw, crop.sh, drawX, drawY, drawW, drawH);
+      }
+    }
+
     let localContours: Point2D[][] = [];
     if (img && img.naturalWidth > 0) {
-      const cacheKey = `${placement.imageUrl}__${offsetMm}`;
+      const cacheKey = `${items[i].image_url}__${count}__${offsetMm}__${rotate90 ? 1 : 0}`;
       if (cachedContours?.has(cacheKey)) {
         localContours = cachedContours.get(cacheKey)!;
       } else {
-        localContours = extractStickerContours(img, offsetMm);
+        localContours = extractStickerContours({
+          img,
+          crop,
+          cellWMm: layout.cellWMm,
+          cellHMm: layout.cellHMm,
+          offsetMm,
+          rotate90,
+        });
         cachedContours?.set(cacheKey, localContours);
       }
     }
 
     const globalMmLoops = localContours.map((loop) =>
       loop.map((pt) => ({
-        x: placement.cellXMm + pt.x,
-        y: placement.cellYMm + pt.y,
+        x: cellXMm + pt.x,
+        y: cellYMm + pt.y,
       }))
     );
     contoursPerSlot.push(globalMmLoops);
 
-    // 3. Draw Cutout Border stroke on canvas if Cutout Only or Stickers + Cutout is enabled
     if (needContours && globalMmLoops.length > 0) {
       ctx.save();
       ctx.strokeStyle = strokeColor;
@@ -630,7 +944,6 @@ export async function renderA3SheetCanvas(params: {
   return { placements, contoursPerSlot };
 }
 
-// CRC32 lookup table for injecting pHYs 300 DPI metadata into PNG blobs
 const CRC_TABLE = (() => {
   const t = new Uint32Array(256);
   for (let n = 0; n < 256; n++) {
@@ -651,10 +964,6 @@ function crc32(bytes: Uint8Array): number {
   return (c ^ 0xffffffff) >>> 0;
 }
 
-/**
- * Exports a canvas to a PNG Blob with an embedded 300 DPI pHYs chunk (11811 px/meter)
- * so Photoshop, Illustrator, CorelDRAW & RIP printers recognize exact A3 physical dimensions.
- */
 export async function canvasTo300DpiPngBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   const rawBlob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((blob) => {
@@ -664,22 +973,20 @@ export async function canvasTo300DpiPngBlob(canvas: HTMLCanvasElement): Promise<
   });
 
   const buf = new Uint8Array(await rawBlob.arrayBuffer());
-  // IHDR chunk is always first after 8-byte PNG signature: 8 + 4(len) + 4(type) + 13(data) + 4(crc) = 33
   const insertPos = 33;
-  const ppm = Math.round(PRINT_DPI / 0.0254); // 11811 px/m
+  const ppm = Math.round(PRINT_DPI / 0.0254);
 
-  const chunk = new Uint8Array(4 + 4 + 9 + 4);
+  const chunk = new Uint8Array(21);
   const dv = new DataView(chunk.buffer);
-  dv.setUint32(0, 9, false); // chunk length
-  chunk[4] = 112; // 'p'
-  chunk[5] = 72;  // 'H'
-  chunk[6] = 89;  // 'Y'
-  chunk[7] = 115; // 's'
-  dv.setUint32(8, ppm, false);  // X pixels per unit
-  dv.setUint32(12, ppm, false); // Y pixels per unit
-  chunk[16] = 1; // unit = meter
-  const crc = crc32(chunk.subarray(4, 17));
-  dv.setUint32(17, crc, false);
+  dv.setUint32(0, 9, false);
+  chunk[4] = 112;
+  chunk[5] = 72;
+  chunk[6] = 89;
+  chunk[7] = 115;
+  dv.setUint32(8, ppm, false);
+  dv.setUint32(12, ppm, false);
+  chunk[16] = 1;
+  dv.setUint32(17, crc32(chunk.subarray(4, 17)), false);
 
   const out = new Uint8Array(buf.length + chunk.length);
   out.set(buf.subarray(0, insertPos), 0);
@@ -689,11 +996,6 @@ export async function canvasTo300DpiPngBlob(canvas: HTMLCanvasElement): Promise<
   return new Blob([out], { type: "image/png" });
 }
 
-/**
- * Generates an industry-standard Print & Cut Vector PDF on A3 (297x420 mm)
- * featuring a genuine /Separation /CutContour /DeviceCMYK spot color layer
- * recognized by Roland VersaWorks, Mimaki RasterLink, Graphtec & commercial print RIPs.
- */
 export async function generateCutContourPdfBlob(params: {
   contoursPerSlot: Point2D[][][];
   artworkPngBytes?: Uint8Array | null;
@@ -708,20 +1010,17 @@ export async function generateCutContourPdfBlob(params: {
   const pageH = PAGE_H_MM * MM_TO_PT;
   const page = pdfDoc.addPage([pageW, pageH]);
 
-  // Background fill (White/Black only; leave clear when Transparent)
   if (backgroundMode === "white") {
     page.drawRectangle({ x: 0, y: 0, width: pageW, height: pageH, color: rgb(1, 1, 1) });
   } else if (backgroundMode === "black") {
     page.drawRectangle({ x: 0, y: 0, width: pageW, height: pageH, color: rgb(0, 0, 0) });
   }
 
-  // Embed high-res artwork PNG layer underneath CutContour paths when requested
   if (includeArtwork && artworkPngBytes) {
     const embeddedPng = await pdfDoc.embedPng(artworkPngBytes);
     page.drawImage(embeddedPng, { x: 0, y: 0, width: pageW, height: pageH });
   }
 
-  // Register true /Separation /CutContour /DeviceCMYK Spot Color Space (100% Magenta tint)
   const tintFunc = pdfDoc.context.obj({
     FunctionType: 2,
     Domain: [0, 1],
@@ -751,7 +1050,6 @@ export async function generateCutContourPdfBlob(params: {
   const csDict = pdfDoc.context.lookup(colorSpaces) as any;
   csDict.set(PDFName.of("CutContourCS"), cutContourCsRef);
 
-  // Stroke every sticker cutout border loop with /CutContourCS spot color in PDF bottom-left coordinates
   const strokePt = Math.max(0.25, strokeWidthMm * MM_TO_PT);
   const ops: PDFOperator[] = [
     PDFOperator.of(PDFOperatorNames.PushGraphicsState),
@@ -784,10 +1082,6 @@ export async function generateCutContourPdfBlob(params: {
   return new Blob([new Uint8Array(bytes)], { type: "application/pdf" });
 }
 
-/**
- * Generates an SVG file sized strictly in millimeters (297mm x 420mm) for
- * Cricut Design Space, Silhouette Studio Designer, Brother ScanNCut & Illustrator.
- */
 export function generatePlotterSvgBlob(params: {
   contoursPerSlot: Point2D[][][];
   artworkDataUrl?: string | null;
@@ -827,7 +1121,7 @@ export function generatePlotterSvgBlob(params: {
     `<?xml version="1.0" encoding="UTF-8"?>\n` +
     `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" ` +
     `width="${PAGE_W_MM}mm" height="${PAGE_H_MM}mm" viewBox="0 0 ${PAGE_W_MM} ${PAGE_H_MM}">\n` +
-    `  <!-- DOTT Print Studio · A3 (${PAGE_W_MM}x${PAGE_H_MM}mm) · 50x50mm Stickers · 5mm Gap -->\n` +
+    `  <!-- DOTT Print Studio · Max A3 (${PAGE_W_MM}x${PAGE_H_MM}mm) · 3.5mm Gap -->\n` +
     bgElement +
     artworkElement +
     `  <g id="CutContour" fill="none" stroke="${strokeColor}" stroke-width="${strokeMm}" stroke-linejoin="round" stroke-linecap="round">\n` +
@@ -838,10 +1132,6 @@ export function generatePlotterSvgBlob(params: {
   return new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
 }
 
-/**
- * Generates an AutoCAD R12 DXF in millimeters ($INSUNITS = 4) with closed POLYLINE loops
- * on layer CUTCONTOUR for Silhouette Studio Basic, laser cutters & CNC plotters.
- */
 export function generatePlotterDxfBlob(contoursPerSlot: Point2D[][][]): Blob {
   const lines: string[] = [
     "0", "SECTION",
@@ -861,7 +1151,7 @@ export function generatePlotterDxfBlob(contoursPerSlot: Point2D[][][]): Blob {
     "0", "LAYER",
     "2", "CUTCONTOUR",
     "70", "0",
-    "62", "6", // Magenta
+    "62", "6",
     "6", "CONTINUOUS",
     "0", "ENDTAB",
     "0", "ENDSEC",
@@ -869,23 +1159,16 @@ export function generatePlotterDxfBlob(contoursPerSlot: Point2D[][][]): Blob {
     "2", "ENTITIES",
   ];
 
-  // Include faint non-cutting page frame reference on CUTCONTOUR? No — strictly only cutout borders!
   for (const slotLoops of contoursPerSlot) {
     for (const loop of slotLoops) {
       if (loop.length < 3) continue;
-      lines.push(
-        "0", "POLYLINE",
-        "8", "CUTCONTOUR",
-        "62", "6",
-        "66", "1",
-        "70", "1" // Closed polyline flag
-      );
+      lines.push("0", "POLYLINE", "8", "CUTCONTOUR", "62", "6", "66", "1", "70", "1");
       for (const pt of loop) {
         lines.push(
           "0", "VERTEX",
           "8", "CUTCONTOUR",
           "10", pt.x.toFixed(3),
-          "20", (PAGE_H_MM - pt.y).toFixed(3), // Flip Y for standard CAD bottom-left origin
+          "20", (PAGE_H_MM - pt.y).toFixed(3),
           "30", "0.0"
         );
       }

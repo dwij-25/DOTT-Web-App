@@ -22,12 +22,14 @@ import {
 import {
   BackgroundMode,
   ContentMode,
+  CropBounds,
   Point2D,
   SheetCount,
   canvasTo300DpiPngBlob,
   generateCutContourPdfBlob,
   generatePlotterDxfBlob,
   generatePlotterSvgBlob,
+  getSheetLayout,
   renderA3SheetCanvas,
 } from "@/lib/print-studio-engine";
 
@@ -81,9 +83,10 @@ export default function PrintStudioClient({
   // Stage 2: Sheet appearance & cutout border controls
   const [contentMode, setContentMode] = useState<ContentMode>("stickers");
   const [backgroundMode, setBackgroundMode] = useState<BackgroundMode>("transparent");
-  const [offsetMm, setOffsetMm] = useState<number>(0.5);
+  const [offsetMm, setOffsetMm] = useState<number>(0);
   const [strokeColor, setStrokeColor] = useState<string>("#FF00FF");
   const [strokeWidthMm, setStrokeWidthMm] = useState<number>(0.35);
+  const [autoRotateFit, setAutoRotateFit] = useState<boolean>(false);
 
   const [isRendering, setIsRendering] = useState(false);
   const [exportingKind, setExportingKind] = useState<string | null>(null);
@@ -92,6 +95,7 @@ export default function PrintStudioClient({
 
   const mainCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const imageCacheRef = useRef<Map<string, HTMLImageElement | null>>(new Map());
+  const cropCacheRef = useRef<Map<string, CropBounds>>(new Map());
   const contourCacheRef = useRef<Map<string, Point2D[][]>>(new Map());
   const latestContoursRef = useRef<Point2D[][][]>([]);
 
@@ -244,7 +248,9 @@ export default function PrintStudioClient({
         offsetMm,
         strokeColor,
         strokeWidthMm,
+        autoRotateFit,
         cachedImages: imageCacheRef.current,
+        cachedCrops: cropCacheRef.current,
         cachedContours: contourCacheRef.current,
       });
 
@@ -258,7 +264,7 @@ export default function PrintStudioClient({
     return () => {
       cancelled = true;
     };
-  }, [stage, targetCount, selectedStickers, backgroundMode, contentMode, offsetMm, strokeColor, strokeWidthMm]);
+  }, [stage, targetCount, selectedStickers, backgroundMode, contentMode, offsetMm, strokeColor, strokeWidthMm, autoRotateFit]);
 
   const buildCleanArtworkCanvasData = async (): Promise<{
     pngBytes: Uint8Array;
@@ -274,7 +280,9 @@ export default function PrintStudioClient({
       offsetMm,
       strokeColor,
       strokeWidthMm,
+      autoRotateFit,
       cachedImages: imageCacheRef.current,
+      cachedCrops: cropCacheRef.current,
       cachedContours: contourCacheRef.current,
     });
     const pngBlob = await canvasTo300DpiPngBlob(cleanCanvas);
@@ -388,7 +396,7 @@ export default function PrintStudioClient({
               25 STICKERS SHEET →
             </div>
             <p className="text-xs font-mono text-white/50">
-              A3 (297×420 mm) · 50×50 mm sticker cells · 5 mm spacing · Zero grid lines
+              Max A3 (297×420 mm) · 55.4×80 mm auto-trimmed cells · 3.5 mm gap · Zero grid lines
             </p>
           </button>
 
@@ -404,7 +412,7 @@ export default function PrintStudioClient({
               35 STICKERS SHEET →
             </div>
             <p className="text-xs font-mono text-white/50">
-              A3 (297×420 mm) · 50×50 mm sticker cells · 5 mm spacing · Zero grid lines
+              Max A3 (297×420 mm) · 55.4×56.1 mm auto-trimmed cells · 3.5 mm gap · Zero grid lines
             </p>
           </button>
         </div>
@@ -432,7 +440,8 @@ export default function PrintStudioClient({
               </h2>
             </div>
             <p className="text-[11px] font-mono text-white/50">
-              A3 (297×420 mm @ 300 DPI) · 5×{targetCount === 25 ? 5 : 7} placement · 50×50 mm cells · 5 mm gap · No grid lines
+              Max A3 (297×420 mm @ 300 DPI · ~98% fill) · 5×{targetCount === 25 ? 5 : 7} ·{" "}
+              {getSheetLayout(targetCount).cellWMm.toFixed(1)}×{getSheetLayout(targetCount).cellHMm.toFixed(1)} mm auto-trimmed cells · 3.5 mm gap · No grid lines
             </p>
           </div>
         </div>
@@ -820,7 +829,7 @@ export default function PrintStudioClient({
                 <span>3. CUTOUT BORDER SETTINGS</span>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 text-xs font-mono">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-mono">
                 <div>
                   <div className="text-[10px] text-white/45 mb-1.5">BLEED OFFSET</div>
                   <div className="flex gap-1">
@@ -835,7 +844,7 @@ export default function PrintStudioClient({
                             : "bg-black text-white/70 border-white/15"
                         }`}
                       >
-                        {mm === 0 ? "0mm" : `+${mm}mm`}
+                        {mm === 0 ? "0mm (Exact)" : `+${mm}mm`}
                       </button>
                     ))}
                   </div>
@@ -860,6 +869,21 @@ export default function PrintStudioClient({
                     ))}
                   </div>
                 </div>
+              </div>
+
+              <div className="pt-1 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                <span className="text-[10px] text-white/45">ROTATE WIDE STICKERS FOR MAX A3 FIT:</span>
+                <button
+                  type="button"
+                  onClick={() => setAutoRotateFit((v) => !v)}
+                  className={`px-3 py-1.5 border text-[10px] font-bold cursor-pointer transition-colors ${
+                    autoRotateFit
+                      ? "bg-[#b4ff39] text-black border-[#b4ff39]"
+                      : "bg-black text-white/70 border-white/15 hover:border-white/40"
+                  }`}
+                >
+                  {autoRotateFit ? "✓ AUTO-ROTATE 90° ON" : "AUTO-ROTATE 90° OFF"}
+                </button>
               </div>
 
               <div>
