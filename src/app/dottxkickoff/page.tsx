@@ -52,14 +52,17 @@ export default async function KickoffPage() {
     orderBy: { slot_number: "asc" },
   });
 
+  const seenNames = new Set<string>();
   const seenImages = new Set<string>();
   const footballStickers = allStickers.filter((s) => {
     const searchable = `${s.name} ${s.slug} ${s.description || ""} ${(s.tags || []).join(" ")}`.toLowerCase();
     const isFootball = FOOTBALL_KEYWORDS.some((kw) => searchable.includes(kw));
     if (!isFootball) return false;
-    const key = (s.image_url || s.id).trim();
-    if (seenImages.has(key)) return false;
-    seenImages.add(key);
+    const nameKey = s.name.trim().toUpperCase();
+    const imgKey = (s.image_url || s.id).trim();
+    if (seenNames.has(nameKey) || seenImages.has(imgKey)) return false;
+    seenNames.add(nameKey);
+    seenImages.add(imgKey);
     return true;
   });
 
