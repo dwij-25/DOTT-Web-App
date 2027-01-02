@@ -545,33 +545,48 @@ function Y2KSliderButton({
     setTimeout(() => useUIStore.getState().setToastMessage(null), 2000);
   };
 
+  const PIXEL_NOTCH_CLIP =
+    "polygon(0 4px, 2px 4px, 2px 2px, 4px 2px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 2px) calc(100% - 4px), calc(100% - 2px) calc(100% - 2px), calc(100% - 4px) calc(100% - 2px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 4px), 0 calc(100% - 4px))";
+
+  const PixelBorders = ({ dark = false }: { dark?: boolean }) => {
+    const hGrad = dark
+      ? "repeating-linear-gradient(to right, rgba(0,0,0,0.6) 0 3px, rgba(255,255,255,0.45) 3px 5px)"
+      : "repeating-linear-gradient(to right, rgba(255,255,255,0.6) 0 3px, #000000 3px 5px)";
+    const vGrad = dark
+      ? "repeating-linear-gradient(to bottom, rgba(0,0,0,0.6) 0 3px, rgba(255,255,255,0.45) 3px 5px)"
+      : "repeating-linear-gradient(to bottom, rgba(255,255,255,0.6) 0 3px, #000000 3px 5px)";
+    return (
+      <>
+        <div className="pointer-events-none absolute top-0 inset-x-[4px] h-[2px] z-30" style={{ backgroundImage: hGrad }} />
+        <div className="pointer-events-none absolute bottom-0 inset-x-[4px] h-[2px] z-30" style={{ backgroundImage: hGrad }} />
+        <div className="pointer-events-none absolute left-0 inset-y-[4px] w-[2px] z-30" style={{ backgroundImage: vGrad }} />
+        <div className="pointer-events-none absolute right-0 inset-y-[4px] w-[2px] z-30" style={{ backgroundImage: vGrad }} />
+      </>
+    );
+  };
+
   // If already in pack (and not celebrating justAdded), show - / + controls
   if (qty > 0 && !justAdded) {
     return (
       <div className="w-full select-none" onClick={e => e.stopPropagation()}>
         <div 
-          className="relative w-full h-[34px] md:h-[38px] rounded-full bg-[#111113] border-2 flex items-center justify-between px-1 shadow-[inset_0_1px_2px_rgba(255,255,255,0.1),0_2px_8px_rgba(0,0,0,0.5)] transition-all"
-          style={{ borderColor: themeColor }}
+          className="relative w-full h-[34px] md:h-[38px] bg-[#000000] border-2 border-[#000000] flex items-center justify-between px-1 transition-all"
+          style={{ clipPath: PIXEL_NOTCH_CLIP }}
         >
-          {/* Subtle LED dot-matrix background inside quantity bar */}
-          <div 
-            className="absolute inset-0 rounded-full opacity-20 pointer-events-none"
-            style={{
-              backgroundImage: "radial-gradient(circle, rgba(255,255,255,0.3) 1px, transparent 1px)",
-              backgroundSize: "4px 4px"
-            }}
-          />
+          <PixelBorders />
 
           {/* Minus Button */}
           <button
             onClick={handleMinus}
-            className="relative z-10 w-[26px] h-[26px] md:w-[30px] md:h-[30px] rounded-full bg-white/10 hover:bg-[#FF4E50] active:scale-90 text-white flex items-center justify-center text-sm md:text-base font-bold transition-all cursor-pointer shadow-[0_1px_3px_rgba(0,0,0,0.5)] shrink-0"
+            className="relative z-10 w-[26px] h-[26px] md:w-[30px] md:h-[30px] bg-white/15 hover:bg-[#FF4E50] active:scale-90 text-white flex items-center justify-center text-sm md:text-base font-bold transition-all cursor-pointer shrink-0"
+            style={{ clipPath: PIXEL_NOTCH_CLIP }}
             title="Decrease quantity"
           >
-            −
+            <PixelBorders />
+            <span className="relative z-40">−</span>
           </button>
 
-          {/* Middle: Qty in Pack & Price - Cleanly centered, crisp contrast */}
+          {/* Middle: Qty in Pack & Price */}
           <div className="relative z-10 flex-1 flex flex-col items-center justify-center select-none overflow-hidden px-1">
             <div className="flex items-center gap-1 leading-none">
               <span className="font-mono font-bold text-[11px] md:text-sm text-white leading-none">
@@ -589,56 +604,47 @@ function Y2KSliderButton({
           {/* Plus Button */}
           <button
             onClick={handlePlus}
-            className="relative z-10 w-[26px] h-[26px] md:w-[30px] md:h-[30px] rounded-full text-black flex items-center justify-center text-sm md:text-base font-bold transition-all cursor-pointer shadow-[0_0_8px_rgba(0,0,0,0.4)] hover:brightness-110 active:scale-90 shrink-0"
-            style={{ backgroundColor: themeColor }}
+            className="relative z-10 w-[26px] h-[26px] md:w-[30px] md:h-[30px] text-black flex items-center justify-center text-sm md:text-base font-bold transition-all cursor-pointer hover:brightness-110 active:scale-90 shrink-0"
+            style={{ backgroundColor: themeColor, clipPath: PIXEL_NOTCH_CLIP }}
             title="Increase quantity"
           >
-            +
+            <PixelBorders dark />
+            <span className="relative z-40">+</span>
           </button>
         </div>
       </div>
     );
   }
 
-  // SWIPE TO ADD (Mobile) / CLICK TO ADD (Desktop) Slidebar
+  // SWIPE TO ADD (Mobile) / CLICK TO ADD (Desktop) Pixel Slidebar
   return (
     <div className="w-full select-none" onClick={e => e.stopPropagation()}>
       <div 
         ref={containerRef}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
-        className="relative w-full h-[34px] md:h-[38px] rounded-full bg-[#121214] border border-white/20 overflow-hidden shadow-[inset_0_2px_4px_rgba(0,0,0,0.8),0_2px_6px_rgba(0,0,0,0.3)] group cursor-pointer"
+        className="relative w-full h-[34px] md:h-[38px] bg-[#000000] border-2 border-[#000000] overflow-hidden group cursor-pointer"
+        style={{ clipPath: PIXEL_NOTCH_CLIP }}
         onClick={() => {
           if (!isOutOfStock && !isSliding) triggerAdd();
         }}
       >
-        {/* Authentic LED Dot-Matrix Background Texture */}
-        <div 
-          className="absolute inset-0 rounded-full opacity-35 pointer-events-none"
-          style={{
-            backgroundImage: "radial-gradient(circle, rgba(255,255,255,0.35) 1.2px, transparent 1.2px)",
-            backgroundSize: "4px 4px"
-          }}
-        />
+        {/* 4-sided pixelated border on plain black track */}
+        <PixelBorders />
 
-        {/* Dynamic sliding fill bar in theme color */}
+        {/* Dynamic sliding fill bar in theme color with pixelated border */}
         <motion.div 
-          className="absolute left-0 top-0 bottom-0 rounded-full z-10 overflow-hidden pointer-events-none"
+          className="absolute left-0 top-0 bottom-0 z-10 overflow-hidden pointer-events-none"
           style={{ 
             width: isSliding ? "100%" : bgWidth, 
             opacity: isSliding ? 1 : fillOpacity,
             backgroundColor: themeColor,
+            clipPath: PIXEL_NOTCH_CLIP,
             transition: isSliding ? "width 0.28s cubic-bezier(0.16, 1, 0.3, 1)" : "none"
           }}
         >
-          <div 
-            className="absolute inset-0 opacity-20"
-            style={{
-              backgroundImage: "radial-gradient(circle, rgba(0,0,0,0.5) 1px, transparent 1px)",
-              backgroundSize: "4px 4px"
-            }}
-          />
-          {/* ADDED text - dead centered across the pill track */}
+          <PixelBorders dark />
+          {/* ADDED text */}
           <div 
             className="absolute inset-0 flex items-center justify-center font-display font-extrabold text-[11px] md:text-sm text-black tracking-[0.18em] uppercase leading-none"
             style={{ opacity: isSliding || justAdded ? 1 : 0, transition: "opacity 0.15s" }}
@@ -647,18 +653,18 @@ function Y2KSliderButton({
           </div>
         </motion.div>
 
-        {/* Track Text: SWIPE TO ADD on Mobile, CLICK TO ADD on Desktop - vertically & horizontally centered in clear area */}
+        {/* Track Text: SWIPE TO ADD on Mobile, CLICK TO ADD on Desktop */}
         <div 
           className="absolute inset-y-0 left-[32px] md:left-[40px] right-[8px] md:right-[10px] flex items-center justify-center pointer-events-none z-10"
           style={{ opacity: isSliding || justAdded ? 0 : 1, transition: "opacity 0.2s" }}
         >
-          <div className="font-display font-bold text-[8.5px] sm:text-[9.5px] md:text-[10.5px] tracking-[0.09em] md:tracking-[0.14em] uppercase text-white/95 whitespace-nowrap leading-none">
+          <div className="font-display font-bold text-[8.5px] sm:text-[9.5px] md:text-[10.5px] tracking-[0.09em] md:tracking-[0.14em] uppercase text-white whitespace-nowrap leading-none">
             <span className="md:hidden">SWIPE TO ADD</span>
             <span className="hidden md:inline">CLICK TO ADD</span>
           </div>
         </div>
 
-        {/* Circular Slider Knob with 4 DOTT Logo Dots */}
+        {/* Pixelated Slider Box with 4 DOTT Logo Dots & Pixel Borders */}
         {!isOutOfStock && !justAdded && (
           <motion.div
             drag="x"
@@ -670,14 +676,15 @@ function Y2KSliderButton({
             className="absolute left-[3px] md:left-[4px] top-1/2 -translate-y-1/2 w-[26px] h-[26px] md:w-[30px] md:h-[30px] z-20 flex items-center justify-center cursor-grab active:cursor-grabbing"
           >
             <div 
-              className="w-full h-full rounded-full flex items-center justify-center shadow-[0_2px_5px_rgba(0,0,0,0.6)]"
-              style={{ backgroundColor: themeColor }}
+              className="relative w-full h-full flex items-center justify-center"
+              style={{ backgroundColor: themeColor, clipPath: PIXEL_NOTCH_CLIP }}
             >
-              <div className="grid grid-cols-2 gap-[2px] items-center justify-center">
-                <span className="w-[4.5px] h-[4.5px] md:w-[5px] md:h-[5px] bg-black rounded-[0.5px]" />
-                <span className="w-[4.5px] h-[4.5px] md:w-[5px] md:h-[5px] bg-black rounded-[0.5px]" />
-                <span className="w-[4.5px] h-[4.5px] md:w-[5px] md:h-[5px] bg-black rounded-[0.5px]" />
-                <span className="w-[4.5px] h-[4.5px] md:w-[5px] md:h-[5px] bg-black rounded-[0.5px]" />
+              <PixelBorders dark />
+              <div className="relative z-40 grid grid-cols-2 gap-[2px] items-center justify-center">
+                <span className="w-[4.5px] h-[4.5px] md:w-[5px] md:h-[5px] bg-black" />
+                <span className="w-[4.5px] h-[4.5px] md:w-[5px] md:h-[5px] bg-black" />
+                <span className="w-[4.5px] h-[4.5px] md:w-[5px] md:h-[5px] bg-black" />
+                <span className="w-[4.5px] h-[4.5px] md:w-[5px] md:h-[5px] bg-black" />
               </div>
             </div>
           </motion.div>

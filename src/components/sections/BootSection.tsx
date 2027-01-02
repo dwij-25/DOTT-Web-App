@@ -3,43 +3,11 @@
 import { Sticker } from "@prisma/client";
 import { motion } from "framer-motion";
 import { useCartStore, useUIStore } from "@/lib/store";
-import { useEffect, useState, useRef } from "react";
-import PreviewModal from "@/components/ui/PreviewModal";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { Codystar } from "next/font/google";
-
-const codystar = Codystar({ weight: "400", subsets: ["latin"] });
-
-const BOOT_STORIES: Record<number, { design: string, why: string }> = {
-  1: {
-    design: "Vibrant pixel-art Ganesha in bold orange.",
-    why: "Invoking the Vighnaharta for an auspicious start. Merges ancient reverence with digital creation."
-  },
-  2: {
-    design: "Block-print style Hanuman in Anjali Mudra.",
-    why: "The ultimate symbol of strength and protection. Wards off negativity in fearless devotion."
-  },
-  3: {
-    design: "High-contrast road map of Ahmedabad with coordinates.",
-    why: "A homage to our birthplace—representing the chaotic, beautiful home ground where dott.drop began."
-  },
-  4: {
-    design: "Regal vintage stamp of Kohli in RCB jersey.",
-    why: "A tribute to ultimate perseverance and victory. A daily reminder to keep pushing boundaries."
-  },
-  5: {
-    design: "Surreal vintage stamp of Van Gogh exploding into blooms.",
-    why: "Represents sheer artistic vision and the creative madness needed to build compelling aesthetics."
-  },
-  6: {
-    design: "Classic yellow Pac-Man in sharp pixel art.",
-    why: "A retro gaming nod to relentless pursuit and always moving forward to the next level."
-  },
-  7: {
-    design: "Faithful pixel-art recreation of the Uno Reverse card.",
-    why: "The ultimate game-changer. When the industry expects one thing, flip the script."
-  }
-};
+import { getDefaultSizeForSticker } from "@/lib/sticker-sizes";
 
 const LAUNCH_DATE = new Date("2026-06-13T05:17:00+05:30").getTime();
 
@@ -50,7 +18,6 @@ export default function BootSection({ stickers }: { stickers: Sticker[] }) {
   );
 
   const [activeIndex, setActiveIndex] = useState(0);
-  const [flippedIndex, setFlippedIndex] = useState<number | null>(null);
   const [isLive, setIsLive] = useState(true);
   const [timeLeft, setTimeLeft] = useState("");
 
@@ -83,20 +50,17 @@ export default function BootSection({ stickers }: { stickers: Sticker[] }) {
 
   const handleNext = () => {
     setActiveIndex((prev) => (prev + 1) % slots.length);
-    setFlippedIndex(null);
   };
   const handlePrev = () => {
     setActiveIndex((prev) => (prev - 1 + slots.length) % slots.length);
-    setFlippedIndex(null);
   };
 
   useEffect(() => {
-    if (flippedIndex !== null) return;
     const autoScroll = setInterval(() => {
       handleNext();
     }, 3000);
     return () => clearInterval(autoScroll);
-  }, [slots.length, flippedIndex]);
+  }, [slots.length]);
 
   useEffect(() => {
     const updateCountdown = () => {
@@ -166,9 +130,6 @@ export default function BootSection({ stickers }: { stickers: Sticker[] }) {
         {/* Header Block */}
         <div className="flex flex-col lg:flex-row justify-between items-start lg:items-end mb-16 gap-8">
           <div>
-            <div className="text-xs tracking-[0.3em] text-white/70 mb-4 border border-white/20 inline-block px-3 py-1">
-              EXCLUSIVE · DROP 001 · FIRST RELEASE · LIMITED
-            </div>
             <h2 className="font-display font-extrabold text-[50px] sm:text-[80px] md:text-[140px] leading-[0.9] tracking-[-0.05em] mb-6 text-glitch" data-text="BOOT">
               BOOT
             </h2>
@@ -252,8 +213,6 @@ export default function BootSection({ stickers }: { stickers: Sticker[] }) {
                     sticker={sticker} 
                     index={idx + 1} 
                     isActive={rel === 0} 
-                    isFlipped={flippedIndex === idx}
-                    onToggleFlip={() => setFlippedIndex(flippedIndex === idx ? null : idx)}
                   />
                 </div>
               </motion.div>
@@ -265,7 +224,8 @@ export default function BootSection({ stickers }: { stickers: Sticker[] }) {
   );
 }
 
-function BootCard({ sticker, index, isActive, isFlipped, onToggleFlip }: { sticker: Sticker | null; index: number; isActive?: boolean; isFlipped?: boolean; onToggleFlip?: () => void }) {
+function BootCard({ sticker, index, isActive }: { sticker: Sticker | null; index: number; isActive?: boolean }) {
+  const router = useRouter();
   const addItem = useCartStore(state => state.addItem);
   const [isLive, setIsLive] = useState(true);
 
@@ -292,217 +252,117 @@ function BootCard({ sticker, index, isActive, isFlipped, onToggleFlip }: { stick
   return (
     <div 
       className="relative w-full h-full aspect-[3/4]"
-      style={{ perspective: 1000 }}
       onClick={() => {
-        if (isActive && isLive && sticker && onToggleFlip) onToggleFlip();
+        if (isActive && isLive && sticker) {
+          router.push(`/stickers/${sticker.slug}`);
+        }
       }}
     >
-      <motion.div
-        className="w-full h-full relative"
-        style={{ transformStyle: "preserve-3d" }}
-        animate={{ rotateY: isFlipped ? 180 : 0 }}
-        transition={{ duration: 0.6, ease: [0.23, 1, 0.32, 1] }}
+      <motion.div 
+        className="group relative aspect-[3/4] w-full h-full border border-white/35 bg-[#0A0A0A] overflow-hidden flex flex-col transition-colors duration-500 hover:border-white/70"
+        whileHover={isActive ? { y: -5 } : {}}
       >
-        {/* FRONT FACE */}
-        <div 
-          className="absolute inset-0 w-full h-full"
-          style={{ backfaceVisibility: "hidden" }}
-        >
-          <motion.div 
-            className="group relative aspect-[3/4] w-full h-full border border-white/35 bg-[#0A0A0A] overflow-hidden flex flex-col transition-colors duration-500 hover:border-white/70"
-            whileHover={isActive ? { y: -5 } : {}}
-          >
-      {/* Top Header Bar */}
-      <div className="h-8 border-b border-white/35 flex justify-between items-center px-3 z-20 bg-black">
-        <span className="text-[10px] tracking-widest">DOTT — BOOT</span>
-        <div className="border border-white/30 w-4 h-4 flex items-center justify-center text-[10px]">✕</div>
-      </div>
-
-      <div className="flex-1 flex relative">
-        {/* Measurement Ruler (left) */}
-        <div className="w-6 border-r border-white/20 flex flex-col items-center py-2 z-20 bg-black">
-          {[...Array(15)].map((_, i) => (
-            <div key={i} className="flex-1 w-full flex items-center justify-end pr-1 border-b border-white/10 text-[8px] text-white/30">
-              {i % 5 === 0 && i !== 0 ? i : "-"}
-            </div>
-          ))}
+        {/* Top Header Bar */}
+        <div className="h-8 border-b border-white/35 flex justify-between items-center px-3 z-20 bg-black">
+          <span className="text-[10px] tracking-widest">DOTT — BOOT</span>
+          <div className="border border-white/30 w-4 h-4 flex items-center justify-center text-[10px]">✕</div>
         </div>
 
-        {/* Center Image Zone */}
-        <div className="flex-1 relative flex items-center justify-center overflow-hidden">
-          {/* Subtle Grid */}
-          <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.05)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.05)_1px,transparent_1px)] bg-[size:20px_20px]" />
-          
-          {/* Target marks */}
-          <div className="absolute top-1/2 left-0 w-full h-[1px] bg-white/20" />
-          <div className="absolute left-1/2 top-0 h-full w-[1px] bg-white/20" />
-          <div className="absolute top-4 left-4 text-xs text-white/30">○</div>
-          <div className="absolute top-4 right-4 text-xs text-white/30">○</div>
-          <div className="absolute bottom-4 left-4 text-xs text-white/30">○</div>
-          <div className="absolute bottom-4 right-4 text-xs text-white/30">○</div>
-
-          {/* Sparkles */}
-          <div className="absolute top-12 right-12 text-white/40 text-[10px]">✦</div>
-          <div className="absolute bottom-20 left-10 text-white/40 text-[8px]">✦</div>
-
-          {/* Hover Glow & Scan Line */}
-          <div className="absolute inset-0 bg-white/0 group-hover:bg-white/5 transition-colors duration-500 z-0" />
-          <div className="absolute top-0 left-0 w-full h-1 bg-white opacity-0 group-hover:opacity-100 group-hover:animate-[scan_2s_linear_infinite] z-30" />
-
-          {/* The Sticker Image */}
-          <Image 
-            src={sticker.image_url} 
-            alt={sticker.name} 
-            fill
-            sizes="(max-width: 768px) 100vw, 50vw"
-            priority={index <= 3}
-            className={`relative z-10 p-6 object-contain drop-shadow-2xl transition-all duration-500 ${isLive ? 'group-hover:scale-105' : 'blur-md opacity-50'}`} 
-          />
-          
-          {/* Locked Overlay */}
-          {!isLive && (
-            <div className="absolute inset-0 flex items-center justify-center z-50 backdrop-blur-md bg-black/40">
-              <div className="border border-white/30 bg-black px-4 py-2 text-xs font-bold tracking-widest text-white/70">
-                UNLOCKS AT LAUNCH
+        <div className="flex-1 flex relative">
+          {/* Measurement Ruler (left) */}
+          <div className="w-6 border-r border-white/20 flex flex-col items-center py-2 z-20 bg-black">
+            {[...Array(15)].map((_, i) => (
+              <div key={i} className="flex-1 w-full flex items-center justify-end pr-1 border-b border-white/10 text-[8px] text-white/30">
+                {i % 5 === 0 && i !== 0 ? i : "-"}
               </div>
-            </div>
-          )}
-          
-          {/* Hover CTA */}
-          {isLive && !isFlipped && (
-            <div className="absolute inset-0 flex items-center justify-center z-40 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity duration-300 pointer-events-auto">
-               <div className="flex gap-2 mt-32 transform translate-y-0 md:translate-y-4 md:group-hover:translate-y-0 transition-transform">
-                 <button 
-                   onClick={(e) => { 
-                     e.stopPropagation(); 
-                     addItem(sticker); 
-                     useUIStore.getState().setToastMessage(`ADDED ${sticker.name} TO PACK`);
-                     setTimeout(() => useUIStore.getState().setToastMessage(null), 2000);
-                   }}
-                   className="bg-white text-black font-bold px-4 py-2 tracking-widest text-[10px] hover:bg-gray-200 shadow-xl border border-black/10"
-                 >
+            ))}
+          </div>
+
+          {/* Center Image Zone */}
+          <div className="flex-1 relative flex items-center justify-center overflow-hidden">
+            {/* Subtle Grid */}
+            <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.05)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.05)_1px,transparent_1px)] bg-[size:20px_20px]" />
+            
+            {/* Target marks */}
+            <div className="absolute top-1/2 left-0 w-full h-[1px] bg-white/20" />
+            <div className="absolute left-1/2 top-0 h-full w-[1px] bg-white/20" />
+            <div className="absolute top-4 left-4 text-xs text-white/30">○</div>
+            <div className="absolute top-4 right-4 text-xs text-white/30">○</div>
+            <div className="absolute bottom-4 left-4 text-xs text-white/30">○</div>
+            <div className="absolute bottom-4 right-4 text-xs text-white/30">○</div>
+
+            {/* Sparkles */}
+            <div className="absolute top-12 right-12 text-white/40 text-[10px]">✦</div>
+            <div className="absolute bottom-20 left-10 text-white/40 text-[8px]">✦</div>
+
+            {/* Hover Glow & Scan Line */}
+            <div className="absolute inset-0 bg-white/0 group-hover:bg-white/5 transition-colors duration-500 z-0" />
+            <div className="absolute top-0 left-0 w-full h-1 bg-white opacity-0 group-hover:opacity-100 group-hover:animate-[scan_2s_linear_infinite] z-30" />
+
+            {/* The Sticker Image */}
+            <Image 
+              src={sticker.image_url} 
+              alt={sticker.name} 
+              fill
+              sizes="(max-width: 768px) 100vw, 50vw"
+              priority={index <= 3}
+              className={`relative z-10 p-6 object-contain drop-shadow-2xl transition-all duration-500 ${isLive ? 'group-hover:scale-105' : 'blur-md opacity-50'}`} 
+            />
+            
+            {/* Locked Overlay */}
+            {!isLive && (
+              <div className="absolute inset-0 flex items-center justify-center z-50 backdrop-blur-md bg-black/40">
+                <div className="border border-white/30 bg-black px-4 py-2 text-xs font-bold tracking-widest text-white/70">
+                  UNLOCKS AT LAUNCH
+                </div>
+              </div>
+            )}
+            
+            {/* Hover CTA */}
+            {isLive && (
+              <div className="absolute inset-0 flex items-center justify-center z-40 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity duration-300 pointer-events-auto">
+                <div className="flex gap-2 mt-32 transform translate-y-0 md:translate-y-4 md:group-hover:translate-y-0 transition-transform">
+                  <button 
+                    onClick={(e) => { 
+                      e.stopPropagation(); 
+                      addItem(sticker, getDefaultSizeForSticker(sticker)); 
+                      useUIStore.getState().setToastMessage(`ADDED ${sticker.name} TO PACK`);
+                      setTimeout(() => useUIStore.getState().setToastMessage(null), 2000);
+                    }}
+                    className="bg-white text-black font-bold px-4 py-2 tracking-widest text-[10px] hover:bg-gray-200 shadow-xl border border-black/10 cursor-pointer"
+                  >
                     ADD TO PACK +
-                 </button>
-               </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Bottom Data Panel */}
-      <div className="h-24 border-t border-white/35 bg-black p-3 z-20 flex flex-col justify-between">
-        <div className="flex justify-between items-start">
-          <div className="flex-1 pr-2 overflow-hidden">
-            <h4 className="text-white font-bold text-[11px] md:text-xs tracking-wide uppercase truncate max-w-[220px] font-display" title={sticker.name}>
-              {sticker.name}
-            </h4>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
-          <div className="font-body font-bold text-sm shrink-0">₹{sticker.price / 100}</div>
         </div>
-        
-        <div className="flex justify-between items-end">
-          <div className="flex items-center gap-1.5 text-white/50 text-[9px] font-mono tracking-widest uppercase">
-            <span>OFFICIAL EDITION</span>
-            <span>·</span>
-            <span>5 CM</span>
+
+        {/* Bottom Data Panel & Footer Customize Link */}
+        <div className="border-t border-white/35 bg-black p-3 z-20 flex flex-col justify-between gap-2.5">
+          <div className="flex justify-between items-start">
+            <div className="flex-1 pr-2 overflow-hidden">
+              <h4 className="text-white font-bold text-[11px] md:text-xs tracking-wide uppercase truncate max-w-[220px] font-display" title={sticker.name}>
+                {sticker.name}
+              </h4>
+            </div>
+            <div className="font-body font-bold text-sm shrink-0">₹{sticker.price / 100}</div>
           </div>
           
-          <div className="text-right">
-            <div className="text-[8px] tracking-widest text-white/50 mb-1">▶ ‖ ○○○</div>
-            <div className="w-12 h-2 bg-[repeating-linear-gradient(45deg,transparent,transparent_2px,rgba(255,255,255,0.3)_2px,rgba(255,255,255,0.3)_4px)]" />
-          </div>
-        </div>
-      </div>
-          </motion.div>
-        </div>
-
-        {/* BACK FACE */}
-        {sticker && (
-          <div 
-            className="absolute inset-0 w-full h-full"
-            style={{ backfaceVisibility: "hidden", transform: "rotateY(180deg)" }}
-          >
-            <motion.div 
-              className="group relative aspect-[3/4] w-full h-full border border-black/10 bg-white flex flex-col transition-colors duration-500"
-              whileHover={isActive ? { y: -5 } : {}}
+          <div className="flex justify-between items-center gap-2 pt-1.5 border-t border-white/15">
+            <span className="text-white/50 text-[9px] font-mono tracking-widest uppercase">
+              OFFICIAL EDITION
+            </span>
+            <Link
+              href={`/stickers/${sticker.slug}`}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-[#b4ff39] hover:bg-white text-black font-mono font-black text-[9.5px] tracking-widest uppercase px-2.5 py-1 transition-colors shrink-0"
             >
-              {/* Top Bar */}
-              <div className="h-10 border-b border-black/10 bg-white p-2 flex justify-between items-center z-20">
-                <span className="text-black/80 text-xs font-bold tracking-[0.3em] uppercase font-mono">DATA LOG</span>
-                <button 
-                  onClick={(e) => { e.stopPropagation(); onToggleFlip?.(); }}
-                  className="w-6 h-6 border border-black/10 flex items-center justify-center hover:bg-black/5 transition-colors"
-                >
-                  <span className="text-black/50 text-[10px]">✕</span>
-                </button>
-              </div>
-              
-              <div className="flex-1 p-6 flex flex-col gap-6 relative justify-center min-h-0">
-                {/* Background Textures */}
-                <div className="absolute inset-0 bg-[radial-gradient(#d4d4d8_1px,transparent_1px)] bg-[size:12px_12px] opacity-50" />
-                <div className="absolute inset-0 bg-gradient-to-br from-white/90 via-white/95 to-neutral-100/90" />
-                
-                {/* Premium Hardware/Tech Frame */}
-                <div className="absolute inset-2 border border-black/10 flex flex-col justify-between pointer-events-none p-2">
-                  <div className="flex justify-between items-start">
-                    <div className="w-8 h-8 border-t-2 border-l-2 border-black/20" />
-                    <div className="w-8 h-8 border-t-2 border-r-2 border-black/20" />
-                  </div>
-                  <div className="flex justify-between items-end">
-                    <div className="w-8 h-8 border-b-2 border-l-2 border-black/20" />
-                    <div className="w-8 h-8 border-b-2 border-r-2 border-black/20" />
-                  </div>
-                </div>
-
-                <div className="relative z-10 flex flex-col h-full p-2 md:p-4 min-h-0" style={{ transform: "translateZ(30px)" }}>
-                  {/* Header Bar */}
-                  <div className="flex items-center justify-between border-b border-black/10 pb-3 mb-4 shrink-0">
-                    <div className="flex flex-col">
-                      <h3 className="font-bold text-xl md:text-2xl tracking-tighter uppercase text-black leading-none font-display">
-                        {sticker.name}
-                      </h3>
-                    </div>
-                    <div className="px-2.5 py-1 rounded bg-black text-white flex items-center justify-center shrink-0">
-                      <span className="text-[10px] font-bold font-mono tracking-widest">
-                        BOOT
-                      </span>
-                    </div>
-                  </div>
-                  
-                  {/* Content Area */}
-                  <div className="flex-1 overflow-y-auto pr-2 custom-scrollbar min-h-0 text-left">
-                    {sticker.slot_number && BOOT_STORIES[sticker.slot_number] ? (
-                      <div className="flex flex-col gap-6 text-sm md:text-base text-black font-display py-2">
-                        <div className="relative pl-5 border-l-[3px] border-black/80">
-                          <div className="text-[10px] font-bold tracking-[0.25em] text-black/60 mb-2 uppercase flex items-center gap-2 font-mono">
-                            <div className="w-1.5 h-1.5 bg-black/60 rotate-45" /> THE STORY
-                          </div>
-                          <p className="leading-relaxed text-black/90 font-medium text-sm md:text-base">{sticker.slot_number ? BOOT_STORIES[sticker.slot_number]?.why : ""}</p>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className={`flex flex-col gap-2 text-sm md:text-base text-black font-display font-medium`}>
-                        <p className="leading-relaxed">{sticker.description}</p>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Footer Bar */}
-                  <div className="mt-auto pt-4 border-t border-black/10 flex items-center justify-start">
-                    <div className="flex gap-1">
-                      {[1, 2, 3, 4, 5].map(i => (
-                        <div key={i} className={`h-4 w-1 ${i % 2 === 0 ? 'bg-black/60' : 'bg-black/20'}`} />
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div className="h-12 border-t border-black/10 bg-gray-50 p-2 z-20 flex flex-col justify-center items-center hover:bg-gray-200 transition-colors">
-                 <span className="text-[10px] tracking-widest text-black font-bold font-mono">CLICK TO FLIP BACK ↩</span>
-              </div>
-            </motion.div>
+              CUSTOMIZE SIZE →
+            </Link>
           </div>
-        )}
+        </div>
       </motion.div>
     </div>
   );
