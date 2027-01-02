@@ -1,0 +1,1006 @@
+"use client";
+
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  ArrowLeft,
+  Check,
+  Download,
+  FileCode2,
+  FileText,
+  Layers,
+  Plus,
+  Printer,
+  RefreshCw,
+  Scissors,
+  Search,
+  Shuffle,
+  Trash2,
+  X,
+} from "lucide-react";
+import {
+  BackgroundMode,
+  ContentMode,
+  Point2D,
+  SheetCount,
+  canvasTo300DpiPngBlob,
+  generateCutContourPdfBlob,
+  generatePlotterDxfBlob,
+  generatePlotterSvgBlob,
+  renderA3SheetCanvas,
+} from "@/lib/print-studio-engine";
+
+export interface StudioSticker {
+  id: string;
+  name: string;
+  image_url: string;
+  slot_number: number | null;
+  collection: string;
+  tags: string[];
+  is_active: boolean;
+}
+
+interface PrintStudioClientProps {
+  stickers: StudioSticker[];
+  initialCount: SheetCount | null;
+}
+
+const STORAGE_KEY_PREFIX = "dott_print_studio_selection_v1_";
+
+function triggerBlobDownload(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+export default function PrintStudioClient({
+  stickers,
+  initialCount,
+}: PrintStudioClientProps) {
+  const router = useRouter();
+
+  const [targetCount, setTargetCount] = useState<SheetCount | null>(initialCount);
+  const [stage, setStage] = useState<"SELECT" | "STUDIO">("SELECT");
+
+  // Sticker database filtering
+  const [searchQuery, setSearchQuery] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState<
+    "ALL" | "STICKERS_ONLY" | "CR7" | "VK18" | "STAMPS" | "POSTERS"
+  >("ALL");
+  const [includeInactive, setIncludeInactive] = useState(false);
+
+  // Ordered selection list (supports up to targetCount items, including intentional duplicates via +)
+  const [selectedStickers, setSelectedStickers] = useState<StudioSticker[]>([]);
+
+  // Stage 2: Sheet appearance & cutout border controls
+  const [contentMode, setContentMode] = useState<ContentMode>("stickers");
+  const [backgroundMode, setBackgroundMode] = useState<BackgroundMode>("transparent");
+  const [offsetMm, setOffsetMm] = useState<number>(0.5);
+  const [strokeColor, setStrokeColor] = useState<string>("#FF00FF");
+  const [strokeWidthMm, setStrokeWidthMm] = useState<number>(0.35);
+
+  const [isRendering, setIsRendering] = useState(false);
+  const [exportingKind, setExportingKind] = useState<string | null>(null);
+  const [previewDataUrl, setPreviewDataUrl] = useState<string | null>(null);
+  const [statusNote, setStatusNote] = useState<string | null>(null);
+
+  const mainCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const imageCacheRef = useRef<Map<string, HTMLImageElement | null>>(new Map());
+  const contourCacheRef = useRef<Map<string, Point2D[][]>>(new Map());
+  const latestContoursRef = useRef<Point2D[][][]>([]);
+
+  // Sync URL query param -> state
+  useEffect(() => {
+    if (initialCount === 25 || initialCount === 35) {
+      setTargetCount(initialCount);
+    }
+  }, [initialCount]);
+
+  // Restore saved selection for current count mode if available
+  useEffect(() => {
+    if (!targetCount) return;
+    try {
+      const raw = localStorage.getItem(`${STORAGE_KEY_PREFIX}${targetCount}`);
+      if (raw) {
+        const ids: string[] = JSON.parse(raw);
+        const byId = new Map(stickers.map((s) => [s.id, s]));
+        const restored = ids
+          .map((id) => byId.get(id))
+          .filter((s): s is StudioSticker => Boolean(s))
+          .slice(0, targetCount);
+        setSelectedStickers(restored);
+      } else {
+        setSelectedStickers([]);
+      }
+    } catch {
+      setSelectedStickers([]);
+    }
+    setStage("SELECT");
+  }, [targetCount, stickers]);
+
+  const filteredStickers = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return stickers.filter((s) => {
+      if (!includeInactive && !s.is_active) return false;
+
+      if (categoryFilter === "STICKERS_ONLY") {
+        if (s.tags.includes("STAMP") || s.tags.includes("POSTER")) return false;
+      } else if (categoryFilter === "CR7") {
+        if (!s.tags.includes("CR7")) return false;
+      } else if (categoryFilter === "VK18") {
+        if (!s.tags.includes("VIRATKOHLI")) return false;
+      } else if (categoryFilter === "STAMPS") {
+        if (!s.tags.includes("STAMP")) return false;
+      } else if (categoryFilter === "POSTERS") {
+        if (!s.tags.includes("POSTER")) return false;
+      }
+
+      if (!q) return true;
+      return (
+        s.name.toLowerCase().includes(q) ||
+        String(s.slot_number || "").includes(q) ||
+        s.tags.some((t) => t.toLowerCase().includes(q))
+      );
+    });
+  }, [stickers, searchQuery, categoryFilter, includeInactive]);
+
+  const selectionCountsById = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const s of selectedStickers) {
+      map.set(s.id, (map.get(s.id) || 0) + 1);
+    }
+    return map;
+  }, [selectedStickers]);
+
+  const handleChooseCount = (count: SheetCount) => {
+    setTargetCount(count);
+    router.replace(`/admin/print-studio?count=${count}`);
+  };
+
+  const toggleSticker = (sticker: StudioSticker) => {
+    if (!targetCount) return;
+    const existingIdx = selectedStickers.findIndex((s) => s.id === sticker.id);
+    if (existingIdx !== -1) {
+      // Remove all copies if clicked again on card body
+      setSelectedStickers((prev) => prev.filter((s) => s.id !== sticker.id));
+      return;
+    }
+    if (selectedStickers.length >= targetCount) {
+      setStatusNote(`Sheet limit reached (${targetCount}/${targetCount}). Deselect a slot to swap.`);
+      setTimeout(() => setStatusNote(null), 2600);
+      return;
+    }
+    setSelectedStickers((prev) => [...prev, sticker]);
+  };
+
+  const addDuplicateSticker = (e: React.MouseEvent, sticker: StudioSticker) => {
+    e.stopPropagation();
+    if (!targetCount) return;
+    if (selectedStickers.length >= targetCount) {
+      setStatusNote(`Sheet limit reached (${targetCount}/${targetCount}).`);
+      setTimeout(() => setStatusNote(null), 2200);
+      return;
+    }
+    setSelectedStickers((prev) => [...prev, sticker]);
+  };
+
+  const removeSlotAt = (slotIdx: number) => {
+    setSelectedStickers((prev) => prev.filter((_, idx) => idx !== slotIdx));
+  };
+
+  const fillRemainingRandom = () => {
+    if (!targetCount) return;
+    const needed = targetCount - selectedStickers.length;
+    if (needed <= 0) return;
+
+    const alreadyIds = new Set(selectedStickers.map((s) => s.id));
+    const unseen = filteredStickers.filter((s) => !alreadyIds.has(s.id));
+    const pool = unseen.length >= needed ? unseen : filteredStickers.length > 0 ? filteredStickers : stickers;
+    if (pool.length === 0) return;
+
+    const additions: StudioSticker[] = [];
+    const shuffled = [...pool].sort(() => 0.5 - Math.random());
+    for (let i = 0; i < needed; i++) {
+      additions.push(shuffled[i % shuffled.length]);
+    }
+    setSelectedStickers((prev) => [...prev, ...additions].slice(0, targetCount));
+  };
+
+  const handleSaveSelectionAndBuild = () => {
+    if (!targetCount || selectedStickers.length !== targetCount) return;
+    try {
+      localStorage.setItem(
+        `${STORAGE_KEY_PREFIX}${targetCount}`,
+        JSON.stringify(selectedStickers.map((s) => s.id))
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+    setStage("STUDIO");
+  };
+
+  // Render A3 300 DPI sheet whenever Studio parameters change
+  useEffect(() => {
+    if (stage !== "STUDIO" || !targetCount || selectedStickers.length === 0) return;
+    let cancelled = false;
+
+    const run = async () => {
+      const canvas = mainCanvasRef.current;
+      if (!canvas) return;
+      setIsRendering(true);
+
+      const { contoursPerSlot } = await renderA3SheetCanvas({
+        canvas,
+        stickers: selectedStickers,
+        count: targetCount,
+        backgroundMode,
+        contentMode,
+        offsetMm,
+        strokeColor,
+        strokeWidthMm,
+        cachedImages: imageCacheRef.current,
+        cachedContours: contourCacheRef.current,
+      });
+
+      if (cancelled) return;
+      latestContoursRef.current = contoursPerSlot;
+      setPreviewDataUrl(canvas.toDataURL("image/png"));
+      setIsRendering(false);
+    };
+
+    run();
+    return () => {
+      cancelled = true;
+    };
+  }, [stage, targetCount, selectedStickers, backgroundMode, contentMode, offsetMm, strokeColor, strokeWidthMm]);
+
+  const buildCleanArtworkCanvasData = async (): Promise<{
+    pngBytes: Uint8Array;
+    dataUrl: string;
+  }> => {
+    const cleanCanvas = document.createElement("canvas");
+    await renderA3SheetCanvas({
+      canvas: cleanCanvas,
+      stickers: selectedStickers,
+      count: targetCount || 35,
+      backgroundMode,
+      contentMode: "stickers",
+      offsetMm,
+      strokeColor,
+      strokeWidthMm,
+      cachedImages: imageCacheRef.current,
+      cachedContours: contourCacheRef.current,
+    });
+    const pngBlob = await canvasTo300DpiPngBlob(cleanCanvas);
+    const pngBytes = new Uint8Array(await pngBlob.arrayBuffer());
+    const dataUrl = cleanCanvas.toDataURL("image/png");
+    return { pngBytes, dataUrl };
+  };
+
+  const handleDownloadPng = async () => {
+    const canvas = mainCanvasRef.current;
+    if (!canvas || !targetCount) return;
+    setExportingKind("PNG");
+    try {
+      const blob = await canvasTo300DpiPngBlob(canvas);
+      triggerBlobDownload(
+        blob,
+        `dott-a3-${targetCount}stickers-${contentMode}-${backgroundMode}-300dpi.png`
+      );
+    } finally {
+      setExportingKind(null);
+    }
+  };
+
+  const handleDownloadCutContourPdf = async () => {
+    if (!targetCount) return;
+    setExportingKind("PDF");
+    try {
+      const includeArtwork = contentMode !== "cutout";
+      const artwork = includeArtwork ? await buildCleanArtworkCanvasData() : null;
+      const pdfBlob = await generateCutContourPdfBlob({
+        contoursPerSlot: latestContoursRef.current,
+        artworkPngBytes: artwork?.pngBytes || null,
+        backgroundMode,
+        includeArtwork,
+        strokeWidthMm,
+      });
+      triggerBlobDownload(
+        pdfBlob,
+        `dott-a3-${targetCount}stickers-${includeArtwork ? "print-and-cut" : "cutcontour-only"}-${backgroundMode}.pdf`
+      );
+    } finally {
+      setExportingKind(null);
+    }
+  };
+
+  const handleDownloadSvg = async () => {
+    if (!targetCount) return;
+    setExportingKind("SVG");
+    try {
+      const includeArtwork = contentMode !== "cutout";
+      const artwork = includeArtwork ? await buildCleanArtworkCanvasData() : null;
+      const svgBlob = generatePlotterSvgBlob({
+        contoursPerSlot: latestContoursRef.current,
+        artworkDataUrl: artwork?.dataUrl || null,
+        backgroundMode,
+        includeArtwork,
+        strokeColor,
+        strokeWidthMm,
+      });
+      triggerBlobDownload(
+        svgBlob,
+        `dott-a3-${targetCount}stickers-${includeArtwork ? "print-and-cut" : "cutcontour-only"}.svg`
+      );
+    } finally {
+      setExportingKind(null);
+    }
+  };
+
+  const handleDownloadDxf = () => {
+    if (!targetCount) return;
+    setExportingKind("DXF");
+    try {
+      const dxfBlob = generatePlotterDxfBlob(latestContoursRef.current);
+      triggerBlobDownload(dxfBlob, `dott-a3-${targetCount}stickers-cutcontour.dxf`);
+    } finally {
+      setExportingKind(null);
+    }
+  };
+
+  // Landing screen if visited without ?count=25 or ?count=35
+  if (!targetCount) {
+    return (
+      <div className="space-y-8">
+        <div className="flex items-center justify-between flex-wrap gap-4">
+          <div>
+            <Link
+              href="/admin"
+              className="inline-flex items-center gap-2 text-xs font-mono text-white/50 hover:text-white mb-3"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" /> BACK TO ADMIN DASHBOARD
+            </Link>
+            <h2 className="font-display font-black text-2xl sm:text-3xl tracking-tight">
+              PRINT STUDIO // CHOOSE SHEET SIZE
+            </h2>
+            <p className="text-xs font-mono text-white/50 mt-1">
+              Select 25 or 35 stickers to pick directly from the full database and export gridless A3 sheets &amp; cutter files.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <button
+            type="button"
+            onClick={() => handleChooseCount(25)}
+            className="text-left border border-white/15 hover:border-[#b4ff39] bg-[#111] p-8 transition-all cursor-pointer group"
+          >
+            <div className="text-[10px] font-pixel text-[#b4ff39] tracking-widest mb-2">
+              5 × 5 GRIDLESS ARRANGEMENT
+            </div>
+            <div className="font-display font-black text-3xl text-white group-hover:text-[#b4ff39] transition-colors mb-2">
+              25 STICKERS SHEET →
+            </div>
+            <p className="text-xs font-mono text-white/50">
+              A3 (297×420 mm) · 50×50 mm sticker cells · 5 mm spacing · Zero grid lines
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleChooseCount(35)}
+            className="text-left border border-white/15 hover:border-[#b4ff39] bg-[#111] p-8 transition-all cursor-pointer group"
+          >
+            <div className="text-[10px] font-pixel text-[#b4ff39] tracking-widest mb-2">
+              5 × 7 GRIDLESS ARRANGEMENT
+            </div>
+            <div className="font-display font-black text-3xl text-white group-hover:text-[#b4ff39] transition-colors mb-2">
+              35 STICKERS SHEET →
+            </div>
+            <p className="text-xs font-mono text-white/50">
+              A3 (297×420 mm) · 50×50 mm sticker cells · 5 mm spacing · Zero grid lines
+            </p>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6 pb-20">
+      {/* Studio Header Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-4 bg-[#111] border border-white/15 p-4">
+        <div className="flex items-center gap-4">
+          <Link
+            href="/admin"
+            className="border border-white/20 hover:border-white text-white/70 hover:text-white px-3 py-2 text-xs font-mono flex items-center gap-1.5 transition-colors"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>ADMIN</span>
+          </Link>
+          <div>
+            <div className="flex items-center gap-2">
+              <Printer className="w-4 h-4 text-[#b4ff39]" />
+              <h2 className="font-display font-black text-lg sm:text-xl tracking-wide">
+                PRINT STUDIO — {targetCount} STICKERS A3 SHEET
+              </h2>
+            </div>
+            <p className="text-[11px] font-mono text-white/50">
+              A3 (297×420 mm @ 300 DPI) · 5×{targetCount === 25 ? 5 : 7} placement · 50×50 mm cells · 5 mm gap · No grid lines
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] font-mono text-white/40 uppercase mr-1">Sheet Mode:</span>
+          {([25, 35] as const).map((cnt) => (
+            <button
+              key={cnt}
+              type="button"
+              onClick={() => handleChooseCount(cnt)}
+              className={`px-3 py-1.5 text-xs font-mono font-bold border transition-colors cursor-pointer ${
+                targetCount === cnt
+                  ? "bg-[#b4ff39] text-black border-[#b4ff39]"
+                  : "bg-black text-white/60 border-white/20 hover:text-white"
+              }`}
+            >
+              {cnt} STICKERS
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Stage Stepper */}
+      <div className="flex items-center gap-3 text-xs font-mono">
+        <button
+          type="button"
+          onClick={() => setStage("SELECT")}
+          className={`px-4 py-2 border transition-colors cursor-pointer ${
+            stage === "SELECT"
+              ? "bg-white text-black border-white font-bold"
+              : "bg-[#111] text-white/70 border-white/20 hover:text-white"
+          }`}
+        >
+          1. PICK {targetCount} STICKERS ({selectedStickers.length}/{targetCount})
+        </button>
+        <span className="text-white/30">→</span>
+        <button
+          type="button"
+          disabled={selectedStickers.length !== targetCount}
+          onClick={handleSaveSelectionAndBuild}
+          className={`px-4 py-2 border transition-colors ${
+            stage === "STUDIO"
+              ? "bg-[#b4ff39] text-black border-[#b4ff39] font-bold cursor-pointer"
+              : selectedStickers.length === targetCount
+                ? "bg-[#111] text-[#b4ff39] border-[#b4ff39]/50 hover:bg-[#b4ff39]/10 cursor-pointer"
+                : "bg-[#111] text-white/30 border-white/10 cursor-not-allowed"
+          }`}
+        >
+          2. SHEET STUDIO &amp; CUTOUT EXPORTS
+        </button>
+      </div>
+
+      {/* ================= STAGE 1: DATABASE STICKER PICKER ================= */}
+      {stage === "SELECT" && (
+        <div className="space-y-5">
+          {/* Selected Progress & Tray */}
+          <div className="bg-[#111] border border-white/15 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="font-mono text-xs font-bold tracking-wider">
+                  SELECTED: <span className="text-[#b4ff39]">{selectedStickers.length}</span> / {targetCount}
+                </span>
+                {statusNote && (
+                  <span className="text-[11px] font-mono text-amber-400">{statusNote}</span>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={fillRemainingRandom}
+                  disabled={selectedStickers.length >= targetCount}
+                  className="bg-white/10 hover:bg-white/20 disabled:opacity-40 text-white text-xs font-mono font-bold px-3 py-2 flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Shuffle className="w-3.5 h-3.5 text-[#b4ff39]" />
+                  <span>FILL REMAINING RANDOM</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedStickers([])}
+                  disabled={selectedStickers.length === 0}
+                  className="bg-white/5 hover:bg-red-500/20 disabled:opacity-30 text-white/70 hover:text-red-300 text-xs font-mono px-3 py-2 flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>CLEAR</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={selectedStickers.length !== targetCount}
+                  onClick={handleSaveSelectionAndBuild}
+                  className="bg-[#b4ff39] hover:bg-white disabled:bg-white/10 disabled:text-white/30 text-black font-mono font-black text-xs px-5 py-2 transition-colors cursor-pointer disabled:cursor-not-allowed"
+                >
+                  {selectedStickers.length === targetCount
+                    ? `SAVE ${targetCount} STICKERS & BUILD SHEET →`
+                    : `SELECT ${targetCount - selectedStickers.length} MORE`}
+                </button>
+              </div>
+            </div>
+
+            {/* Visual Slot Strip */}
+            <div className="grid grid-cols-5 sm:grid-cols-10 md:grid-cols-12 lg:grid-cols-[repeat(auto-fill,minmax(46px,1fr))] gap-1.5 pt-2 border-t border-white/10">
+              {Array.from({ length: targetCount }).map((_, idx) => {
+                const item = selectedStickers[idx];
+                return item ? (
+                  <button
+                    key={`${item.id}-${idx}`}
+                    type="button"
+                    onClick={() => removeSlotAt(idx)}
+                    title={`#${idx + 1}: ${item.name} (click to remove)`}
+                    className="aspect-square bg-black border border-[#b4ff39]/60 p-1 relative group cursor-pointer hover:border-red-400"
+                  >
+                    <img
+                      src={item.image_url}
+                      alt={item.name}
+                      className="w-full h-full object-contain"
+                    />
+                    <span className="absolute top-0 left-0 bg-black/80 text-[8px] font-mono px-1 text-[#b4ff39]">
+                      {idx + 1}
+                    </span>
+                    <span className="absolute inset-0 bg-red-500/80 hidden group-hover:flex items-center justify-center text-white">
+                      <X className="w-3.5 h-3.5" />
+                    </span>
+                  </button>
+                ) : (
+                  <div
+                    key={`empty-${idx}`}
+                    className="aspect-square bg-black/40 border border-dashed border-white/15 flex items-center justify-center text-[9px] font-mono text-white/25"
+                  >
+                    {idx + 1}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Database Search & Filter Controls */}
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-[#111] border border-white/15 p-3">
+            <div className="relative flex-1 min-w-[220px]">
+              <Search className="w-4 h-4 text-white/40 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={`Search full database (${stickers.length} stickers) by name, slot #, or tag...`}
+                className="w-full bg-black border border-white/20 focus:border-[#b4ff39] outline-none pl-9 pr-3 py-2 text-xs font-mono text-white"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  ["ALL", "ALL DB"],
+                  ["STICKERS_ONLY", "STICKERS ONLY"],
+                  ["CR7", "CR7"],
+                  ["VK18", "VK-18"],
+                  ["STAMPS", "STAMPS"],
+                  ["POSTERS", "POSTERS"],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setCategoryFilter(key)}
+                  className={`px-2.5 py-1.5 text-[10px] font-mono font-bold border cursor-pointer transition-colors ${
+                    categoryFilter === key
+                      ? "bg-[#b4ff39] text-black border-[#b4ff39]"
+                      : "bg-black text-white/60 border-white/15 hover:text-white"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+
+              <label className="ml-2 flex items-center gap-1.5 text-[10px] font-mono text-white/60 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={includeInactive}
+                  onChange={(e) => setIncludeInactive(e.target.checked)}
+                  className="accent-[#b4ff39]"
+                />
+                SHOW INACTIVE
+              </label>
+            </div>
+          </div>
+
+          {/* Full Sticker Database Grid */}
+          <div className="text-[11px] font-mono text-white/40">
+            Showing {filteredStickers.length} stickers from database · Click any sticker to select, or use{" "}
+            <span className="text-white/70">+1</span> to add duplicate copies.
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3">
+            {filteredStickers.map((sticker) => {
+              const qty = selectionCountsById.get(sticker.id) || 0;
+              const isSelected = qty > 0;
+              return (
+                <div
+                  key={sticker.id}
+                  onClick={() => toggleSticker(sticker)}
+                  className={`border p-2.5 flex flex-col justify-between cursor-pointer transition-all relative select-none ${
+                    isSelected
+                      ? "bg-[#b4ff39]/10 border-[#b4ff39] shadow-[0_0_15px_rgba(180,255,57,0.15)]"
+                      : "bg-[#111] border-white/10 hover:border-white/40"
+                  }`}
+                >
+                  <div className="flex items-center justify-between text-[9px] font-mono mb-1.5">
+                    <span className="text-white/40">
+                      #{sticker.slot_number ?? "—"}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      {isSelected && (
+                        <button
+                          type="button"
+                          onClick={(e) => addDuplicateSticker(e, sticker)}
+                          title="Add another copy of this sticker to the sheet"
+                          className="bg-white/15 hover:bg-[#b4ff39] hover:text-black text-white px-1.5 py-0.5 rounded font-bold flex items-center gap-0.5"
+                        >
+                          <Plus className="w-2.5 h-2.5" />
+                          <span>1</span>
+                        </button>
+                      )}
+                      {isSelected && (
+                        <span className="bg-[#b4ff39] text-black font-black px-1.5 py-0.5 rounded flex items-center gap-0.5">
+                          <Check className="w-2.5 h-2.5" />
+                          {qty > 1 ? `×${qty}` : ""}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="aspect-square flex items-center justify-center bg-black/40 p-1.5 mb-2">
+                    <img
+                      src={sticker.image_url}
+                      alt={sticker.name}
+                      loading="lazy"
+                      className="w-full h-full object-contain"
+                    />
+                  </div>
+
+                  <div className="text-[10px] font-mono text-white/85 truncate" title={sticker.name}>
+                    {sticker.name}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* ================= STAGE 2: GRIDLESS SHEET STUDIO & EXPORTS ================= */}
+      {stage === "STUDIO" && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Hidden full-res 3508x4961 rendering canvas */}
+          <canvas ref={mainCanvasRef} className="hidden" />
+
+          {/* Left: High-Res A3 Preview */}
+          <div className="lg:col-span-7 bg-[#111] border border-white/15 p-4 flex flex-col items-center">
+            <div className="w-full flex flex-wrap items-center justify-between gap-2 mb-3 text-xs font-mono">
+              <button
+                type="button"
+                onClick={() => setStage("SELECT")}
+                className="text-white/70 hover:text-[#b4ff39] flex items-center gap-1.5 cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" /> EDIT SELECTION ({selectedStickers.length})
+              </button>
+              <span className="text-white/40 text-[11px]">
+                NO GRID LINES · 3508×4961 px (A3 300 DPI)
+              </span>
+            </div>
+
+            <div
+              className="relative w-full max-w-[560px] aspect-[3508/4961] border border-white/25 shadow-2xl overflow-hidden flex items-center justify-center"
+              style={
+                backgroundMode === "transparent"
+                  ? {
+                      backgroundImage:
+                        "linear-gradient(45deg, #1b1b1e 25%, transparent 25%), linear-gradient(-45deg, #1b1b1e 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #1b1b1e 75%), linear-gradient(-45deg, transparent 75%, #1b1b1e 75%)",
+                      backgroundSize: "24px 24px",
+                      backgroundPosition: "0 0, 0 12px, 12px -12px, -12px 0",
+                      backgroundColor: "#26262a",
+                    }
+                  : backgroundMode === "white"
+                    ? { backgroundColor: "#FFFFFF" }
+                    : { backgroundColor: "#000000" }
+              }
+            >
+              {isRendering && (
+                <div className="absolute inset-0 z-20 bg-black/70 backdrop-blur-sm flex flex-col items-center justify-center gap-3">
+                  <RefreshCw className="w-7 h-7 text-[#b4ff39] animate-spin" />
+                  <span className="text-xs font-mono tracking-widest text-white">
+                    TRACING CONTOURS &amp; RENDERING 300 DPI SHEET...
+                  </span>
+                </div>
+              )}
+
+              {previewDataUrl && (
+                <img
+                  src={previewDataUrl}
+                  alt={`A3 ${targetCount}-sticker sheet preview`}
+                  className="w-full h-full object-contain block"
+                />
+              )}
+            </div>
+          </div>
+
+          {/* Right: Options & Plotter Export Formats */}
+          <div className="lg:col-span-5 space-y-4">
+            {/* Layer / Content Mode */}
+            <div className="bg-[#111] border border-white/15 p-4 space-y-3">
+              <div className="flex items-center gap-2 text-xs font-mono font-bold text-white/80 tracking-wider">
+                <Layers className="w-4 h-4 text-[#b4ff39]" />
+                <span>1. SHEET CONTENT MODE</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {(
+                  [
+                    ["stickers", "STICKERS ONLY", "Gridless artwork"],
+                    ["cutout", "CUTOUT BORDER ONLY", "Die-cut outline only"],
+                    ["both", "STICKERS + CUTOUT", "Art + cut preview"],
+                  ] as const
+                ).map(([mode, title, sub]) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setContentMode(mode)}
+                    className={`p-2.5 border text-left transition-all cursor-pointer ${
+                      contentMode === mode
+                        ? "bg-[#b4ff39] text-black border-[#b4ff39]"
+                        : "bg-black text-white border-white/15 hover:border-white/40"
+                    }`}
+                  >
+                    <div className="text-[11px] font-mono font-bold leading-tight">{title}</div>
+                    <div
+                      className={`text-[9px] font-mono mt-0.5 ${
+                        contentMode === mode ? "text-black/70" : "text-white/45"
+                      }`}
+                    >
+                      {sub}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Background Mode */}
+            <div className="bg-[#111] border border-white/15 p-4 space-y-3">
+              <div className="text-xs font-mono font-bold text-white/80 tracking-wider">
+                2. SHEET BACKGROUND
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {(
+                  [
+                    ["transparent", "TRANSPARENT", "No background"],
+                    ["white", "WHITE BG", "#FFFFFF sheet"],
+                    ["black", "BLACK BG", "#000000 sheet"],
+                  ] as const
+                ).map(([bg, title, sub]) => (
+                  <button
+                    key={bg}
+                    type="button"
+                    onClick={() => setBackgroundMode(bg)}
+                    className={`p-2.5 border text-left transition-all cursor-pointer ${
+                      backgroundMode === bg
+                        ? "bg-white text-black border-white"
+                        : "bg-black text-white border-white/15 hover:border-white/40"
+                    }`}
+                  >
+                    <div className="text-[11px] font-mono font-bold">{title}</div>
+                    <div
+                      className={`text-[9px] font-mono mt-0.5 ${
+                        backgroundMode === bg ? "text-black/70" : "text-white/45"
+                      }`}
+                    >
+                      {sub}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Cutout Border Controls */}
+            <div className="bg-[#111] border border-white/15 p-4 space-y-3">
+              <div className="flex items-center gap-2 text-xs font-mono font-bold text-white/80 tracking-wider">
+                <Scissors className="w-4 h-4 text-[#b4ff39]" />
+                <span>3. CUTOUT BORDER SETTINGS</span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 text-xs font-mono">
+                <div>
+                  <div className="text-[10px] text-white/45 mb-1.5">BLEED OFFSET</div>
+                  <div className="flex gap-1">
+                    {[0, 0.5, 1.5].map((mm) => (
+                      <button
+                        key={mm}
+                        type="button"
+                        onClick={() => setOffsetMm(mm)}
+                        className={`flex-1 py-1.5 border text-[10px] font-bold cursor-pointer ${
+                          offsetMm === mm
+                            ? "bg-[#b4ff39] text-black border-[#b4ff39]"
+                            : "bg-black text-white/70 border-white/15"
+                        }`}
+                      >
+                        {mm === 0 ? "0mm" : `+${mm}mm`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-[10px] text-white/45 mb-1.5">STROKE WIDTH</div>
+                  <div className="flex gap-1">
+                    {[0.25, 0.35, 0.8].map((w) => (
+                      <button
+                        key={w}
+                        type="button"
+                        onClick={() => setStrokeWidthMm(w)}
+                        className={`flex-1 py-1.5 border text-[10px] font-bold cursor-pointer ${
+                          strokeWidthMm === w
+                            ? "bg-[#b4ff39] text-black border-[#b4ff39]"
+                            : "bg-black text-white/70 border-white/15"
+                        }`}
+                      >
+                        {w}mm
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <div className="text-[10px] font-mono text-white/45 mb-1.5">
+                  OUTLINE PREVIEW / SVG COLOR
+                </div>
+                <div className="flex items-center gap-2">
+                  {[
+                    ["#FF00FF", "CutContour Magenta"],
+                    ["#000000", "Black"],
+                    ["#FFFFFF", "White"],
+                    ["#B4FF39", "Neon"],
+                  ].map(([hex, label]) => (
+                    <button
+                      key={hex}
+                      type="button"
+                      onClick={() => setStrokeColor(hex)}
+                      className={`px-2.5 py-1.5 border text-[10px] font-mono flex items-center gap-1.5 cursor-pointer ${
+                        strokeColor === hex
+                          ? "border-[#b4ff39] bg-white/10 text-white font-bold"
+                          : "border-white/15 bg-black text-white/60"
+                      }`}
+                    >
+                      <span
+                        className="w-3 h-3 rounded-full border border-white/30 inline-block"
+                        style={{ backgroundColor: hex }}
+                      />
+                      <span>{label.split(" ")[0]}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Download Panel: Raster PNG + Cutter/Printer Machine Formats */}
+            <div className="bg-[#111] border border-[#b4ff39]/40 p-4 space-y-3">
+              <div className="text-xs font-mono font-bold text-[#b4ff39] tracking-wider">
+                4. DOWNLOAD SHEET &amp; CUTTING MACHINE FILES
+              </div>
+
+              {/* 300 DPI PNG Download */}
+              <button
+                type="button"
+                onClick={handleDownloadPng}
+                disabled={isRendering || exportingKind !== null || !previewDataUrl}
+                className="w-full bg-[#b4ff39] hover:bg-white disabled:opacity-50 text-black font-mono font-black text-xs px-4 py-3 flex items-center justify-between cursor-pointer transition-colors"
+              >
+                <span className="flex items-center gap-2">
+                  <Download className="w-4 h-4" />
+                  <span>
+                    {exportingKind === "PNG"
+                      ? "EXPORTING PNG..."
+                      : `DOWNLOAD 300 DPI PNG (${backgroundMode.toUpperCase()})`}
+                  </span>
+                </span>
+                <span className="text-[10px] opacity-75">3508×4961 px</span>
+              </button>
+
+              {/* Standard Plotter / Printer Vector Formats */}
+              <div className="pt-2 border-t border-white/10 space-y-2">
+                <div className="text-[10px] font-mono text-white/50 uppercase">
+                  Cutout Border Standard Printer &amp; Plotter Formats:
+                </div>
+
+                {/* PDF CutContour Spot Color */}
+                <button
+                  type="button"
+                  onClick={handleDownloadCutContourPdf}
+                  disabled={isRendering || exportingKind !== null}
+                  className="w-full bg-black hover:bg-white/10 border border-white/25 hover:border-[#FF00FF] text-white font-mono text-left px-3.5 py-2.5 flex items-center justify-between cursor-pointer transition-colors"
+                >
+                  <div>
+                    <div className="text-xs font-bold flex items-center gap-2">
+                      <FileText className="w-4 h-4 text-[#FF00FF]" />
+                      <span>
+                        {exportingKind === "PDF"
+                          ? "GENERATING CUTCONTOUR PDF..."
+                          : "PDF — CUTCONTOUR SPOT COLOR (.pdf)"}
+                      </span>
+                    </div>
+                    <div className="text-[10px] text-white/45 mt-0.5">
+                      {contentMode === "cutout"
+                        ? "Vector CutContour spot-color lines only · Roland / Mimaki / Graphtec / RIP"
+                        : "Clean artwork + /CutContour spot-color vector layer · Commercial Print & Cut"}
+                    </div>
+                  </div>
+                  <Download className="w-4 h-4 text-white/60 shrink-0" />
+                </button>
+
+                {/* SVG Vector */}
+                <button
+                  type="button"
+                  onClick={handleDownloadSvg}
+                  disabled={isRendering || exportingKind !== null}
+                  className="w-full bg-black hover:bg-white/10 border border-white/25 hover:border-[#b4ff39] text-white font-mono text-left px-3.5 py-2.5 flex items-center justify-between cursor-pointer transition-colors"
+                >
+                  <div>
+                    <div className="text-xs font-bold flex items-center gap-2">
+                      <FileCode2 className="w-4 h-4 text-[#b4ff39]" />
+                      <span>
+                        {exportingKind === "SVG"
+                          ? "GENERATING PLOTTER SVG..."
+                          : "SVG — VECTOR CUT PATH (.svg)"}
+                      </span>
+                    </div>
+                    <div className="text-[10px] text-white/45 mt-0.5">
+                      {contentMode === "cutout"
+                        ? "297×420mm pure <g id='CutContour'> paths · Cricut / Silhouette / Illustrator"
+                        : "Layered Artwork + <g id='CutContour'> vectors · Cricut / Silhouette / CorelDRAW"}
+                    </div>
+                  </div>
+                  <Download className="w-4 h-4 text-white/60 shrink-0" />
+                </button>
+
+                {/* DXF Cutter */}
+                <button
+                  type="button"
+                  onClick={handleDownloadDxf}
+                  disabled={isRendering || exportingKind !== null}
+                  className="w-full bg-black hover:bg-white/10 border border-white/25 hover:border-cyan-400 text-white font-mono text-left px-3.5 py-2.5 flex items-center justify-between cursor-pointer transition-colors"
+                >
+                  <div>
+                    <div className="text-xs font-bold flex items-center gap-2">
+                      <Scissors className="w-4 h-4 text-cyan-400" />
+                      <span>
+                        {exportingKind === "DXF"
+                          ? "GENERATING DXF..."
+                          : "DXF — CUTTING MACHINE CAD (.dxf)"}
+                      </span>
+                    </div>
+                    <div className="text-[10px] text-white/45 mt-0.5">
+                      Closed POLYLINE cut borders in mm · Silhouette Basic / Laser / CNC / Plotters
+                    </div>
+                  </div>
+                  <Download className="w-4 h-4 text-white/60 shrink-0" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
