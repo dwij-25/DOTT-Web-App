@@ -124,7 +124,10 @@ export default function PrintStudioClient({
   const [exportingKind, setExportingKind] = useState<string | null>(null);
   const [previewDataUrl, setPreviewDataUrl] = useState<string | null>(null);
   const [statusNote, setStatusNote] = useState<string | null>(null);
+  const [sheetNameError, setSheetNameError] = useState<string | null>(null);
 
+  const stage1NameInputRef = useRef<HTMLInputElement | null>(null);
+  const stage2NameInputRef = useRef<HTMLInputElement | null>(null);
   const mainCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const imageCacheRef = useRef<Map<string, HTMLImageElement | null>>(new Map());
   const cropCacheRef = useRef<Map<string, CropBounds>>(new Map());
@@ -254,11 +257,32 @@ export default function PrintStudioClient({
     setSelectedStickers((prev) => [...prev, ...additions].slice(0, targetCount));
   };
 
-  const syncSheetLog = async (exportFormat: string, forceNew = false) => {
-    if (!targetCount || selectedStickers.length === 0) return;
+  const requireSheetName = (focusTarget: "STAGE1" | "STAGE2"): string | null => {
+    const clean = sheetTitle.trim();
+    if (!clean) {
+      setSheetNameError("Sheet name is required before saving or downloading.");
+      if (focusTarget === "STAGE1") stage1NameInputRef.current?.focus();
+      else stage2NameInputRef.current?.focus();
+      return null;
+    }
+    setSheetNameError(null);
+    return clean;
+  };
+
+  const slugifySheetName = (name: string) =>
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "sheet";
+
+  const syncSheetLog = async (exportFormat: string, forceNew = false): Promise<boolean> => {
+    if (!targetCount || selectedStickers.length === 0) return false;
+    const cleanTitle = requireSheetName(stage === "SELECT" ? "STAGE1" : "STAGE2");
+    if (!cleanTitle) return false;
+
     const payload = {
       id: !forceNew ? activeLogId : undefined,
-      title: sheetTitle.trim() || `A3 ${targetCount}-Sticker Sheet`,
+      title: cleanTitle,
       sheet_count: targetCount,
       sticker_ids: selectedStickers.map((s) => s.id),
       background_mode: backgroundMode,
@@ -283,10 +307,12 @@ export default function PrintStudioClient({
           const exists = prev.some((l) => l.id === saved.id);
           return exists ? prev.map((l) => (l.id === saved.id ? saved : l)) : [saved, ...prev];
         });
+        return true;
       }
     } catch (err) {
       console.error("Failed to record sheet log:", err);
     }
+    return false;
   };
 
   const loadLogIntoStudio = (log: PrintSheetLogRecord) => {
@@ -299,17 +325,19 @@ export default function PrintStudioClient({
     setSelectedStickers(items);
     setBackgroundMode((log.background_mode as BackgroundMode) || "transparent");
     setContentMode((log.content_mode as ContentMode) || "stickers");
-    setOffsetMm(log.offset_mm ?? 0);
+    setOffsetMm(log.offset_mm ?? 0.5);
     setStrokeColor(log.stroke_color || "#FF00FF");
     setStrokeWidthMm(log.stroke_width_mm ?? 0.35);
     setAutoRotateFit(Boolean(log.auto_rotate_fit));
     setSheetTitle(log.title || "");
+    setSheetNameError(null);
     setActiveLogId(log.id);
     setStage("STUDIO");
   };
 
   const handleSaveSelectionAndBuild = async () => {
     if (!targetCount || selectedStickers.length !== targetCount) return;
+    if (!requireSheetName("STAGE1")) return;
     try {
       localStorage.setItem(
         `${STORAGE_KEY_PREFIX}${targetCount}`,
@@ -387,12 +415,14 @@ export default function PrintStudioClient({
   const handleDownloadPng = async () => {
     const canvas = mainCanvasRef.current;
     if (!canvas || !targetCount) return;
+    const cleanName = requireSheetName("STAGE2");
+    if (!cleanName) return;
     setExportingKind("PNG");
     try {
       const blob = await canvasTo300DpiPngBlob(canvas);
       triggerBlobDownload(
         blob,
-        `dott-a3-${targetCount}stickers-${contentMode}-${backgroundMode}-300dpi.png`
+        `dott-${slugifySheetName(cleanName)}-${targetCount}stickers-${contentMode}-${backgroundMode}-300dpi.png`
       );
       await syncSheetLog("PNG");
     } finally {
@@ -402,6 +432,8 @@ export default function PrintStudioClient({
 
   const handleDownloadCutContourPdf = async () => {
     if (!targetCount) return;
+    const cleanName = requireSheetName("STAGE2");
+    if (!cleanName) return;
     setExportingKind("PDF");
     try {
       const includeArtwork = contentMode !== "cutout";
@@ -415,7 +447,7 @@ export default function PrintStudioClient({
       });
       triggerBlobDownload(
         pdfBlob,
-        `dott-a3-${targetCount}stickers-${includeArtwork ? "print-and-cut" : "cutcontour-only"}-${backgroundMode}.pdf`
+        `dott-${slugifySheetName(cleanName)}-${targetCount}stickers-${includeArtwork ? "print-and-cut" : "cutcontour-only"}-${backgroundMode}.pdf`
       );
       await syncSheetLog("PDF");
     } finally {
@@ -425,6 +457,8 @@ export default function PrintStudioClient({
 
   const handleDownloadSvg = async () => {
     if (!targetCount) return;
+    const cleanName = requireSheetName("STAGE2");
+    if (!cleanName) return;
     setExportingKind("SVG");
     try {
       const includeArtwork = contentMode !== "cutout";
@@ -439,7 +473,7 @@ export default function PrintStudioClient({
       });
       triggerBlobDownload(
         svgBlob,
-        `dott-a3-${targetCount}stickers-${includeArtwork ? "print-and-cut" : "cutcontour-only"}.svg`
+        `dott-${slugifySheetName(cleanName)}-${targetCount}stickers-${includeArtwork ? "print-and-cut" : "cutcontour-only"}.svg`
       );
       await syncSheetLog("SVG");
     } finally {
@@ -449,10 +483,12 @@ export default function PrintStudioClient({
 
   const handleDownloadDxf = async () => {
     if (!targetCount) return;
+    const cleanName = requireSheetName("STAGE2");
+    if (!cleanName) return;
     setExportingKind("DXF");
     try {
       const dxfBlob = generatePlotterDxfBlob(latestContoursRef.current);
-      triggerBlobDownload(dxfBlob, `dott-a3-${targetCount}stickers-cutcontour.dxf`);
+      triggerBlobDownload(dxfBlob, `dott-${slugifySheetName(cleanName)}-${targetCount}stickers-cutcontour.dxf`);
       await syncSheetLog("DXF");
     } finally {
       setExportingKind(null);
@@ -522,7 +558,6 @@ export default function PrintStudioClient({
           <PrintSheetHistoryPanel
             logs={sheetLogs}
             stickers={stickers}
-            onDeleteLog={(id) => setSheetLogs((prev) => prev.filter((l) => l.id !== id))}
             onSelectLogForStudio={loadLogIntoStudio}
           />
         </div>
@@ -661,6 +696,31 @@ export default function PrintStudioClient({
                     : `SELECT ${targetCount - selectedStickers.length} MORE`}
                 </button>
               </div>
+            </div>
+
+            {/* Required Sheet Name Bar */}
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-2 border-t border-white/10">
+              <label className="text-[11px] font-mono font-bold text-white/80 shrink-0">
+                SHEET NAME <span className="text-red-400">*</span>
+              </label>
+              <input
+                ref={stage1NameInputRef}
+                type="text"
+                value={sheetTitle}
+                onChange={(e) => {
+                  setSheetTitle(e.target.value);
+                  if (e.target.value.trim()) setSheetNameError(null);
+                }}
+                placeholder={`Enter required sheet name (e.g. A3 ${targetCount} Drop #1)...`}
+                className={`flex-1 bg-black border px-3 py-2 text-xs font-mono text-white outline-none ${
+                  sheetNameError && !sheetTitle.trim()
+                    ? "border-red-500"
+                    : "border-white/25 focus:border-[#b4ff39]"
+                }`}
+              />
+              {sheetNameError && (
+                <span className="text-[11px] font-mono text-red-400">{sheetNameError}</span>
+              )}
             </div>
 
             {/* Visual Slot Strip */}
@@ -871,24 +931,42 @@ export default function PrintStudioClient({
 
           {/* Right: Options & Plotter Export Formats */}
           <div className="lg:col-span-5 space-y-4">
-            {/* Batch Name & Save Log */}
-            <div className="bg-[#111] border border-white/15 p-3.5 flex flex-wrap items-center gap-2">
-              <input
-                type="text"
-                value={sheetTitle}
-                onChange={(e) => setSheetTitle(e.target.value)}
-                placeholder={`Batch name (e.g. A3 ${targetCount}-Sticker Print #1)...`}
-                className="flex-1 min-w-[160px] bg-black border border-white/20 focus:border-[#b4ff39] outline-none px-3 py-1.5 text-xs font-mono text-white"
-              />
-              <button
-                type="button"
-                onClick={() => syncSheetLog("SAVED", true)}
-                className="bg-white/10 hover:bg-[#b4ff39] hover:text-black text-white font-mono font-bold text-[10px] px-3 py-2 flex items-center gap-1.5 cursor-pointer transition-colors"
-                title="Save current configuration as a new entry in Sheet History Log"
-              >
-                <Save className="w-3.5 h-3.5" />
-                <span>SAVE TO LOG</span>
-              </button>
+            {/* Mandatory Sheet Name & Save Log */}
+            <div className="bg-[#111] border border-white/15 p-3.5 space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-[10px] font-mono font-bold text-white/80 tracking-wider">
+                  SHEET NAME <span className="text-red-400">* REQUIRED TO SAVE / DOWNLOAD</span>
+                </label>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  ref={stage2NameInputRef}
+                  type="text"
+                  value={sheetTitle}
+                  onChange={(e) => {
+                    setSheetTitle(e.target.value);
+                    if (e.target.value.trim()) setSheetNameError(null);
+                  }}
+                  placeholder={`Enter required sheet name (e.g. A3 ${targetCount} Drop #1)...`}
+                  className={`flex-1 min-w-[160px] bg-black border outline-none px-3 py-1.5 text-xs font-mono text-white ${
+                    sheetNameError && !sheetTitle.trim()
+                      ? "border-red-500"
+                      : "border-white/25 focus:border-[#b4ff39]"
+                  }`}
+                />
+                <button
+                  type="button"
+                  onClick={() => syncSheetLog("SAVED", true)}
+                  className="bg-white/10 hover:bg-[#b4ff39] hover:text-black text-white font-mono font-bold text-[10px] px-3 py-2 flex items-center gap-1.5 cursor-pointer transition-colors"
+                  title="Save current configuration as a new entry in Sheet History Log"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>SAVE TO LOG</span>
+                </button>
+              </div>
+              {sheetNameError && (
+                <div className="text-[11px] font-mono text-red-400">{sheetNameError}</div>
+              )}
             </div>
 
             {/* Layer / Content Mode */}
@@ -1191,7 +1269,6 @@ export default function PrintStudioClient({
           <PrintSheetHistoryPanel
             logs={sheetLogs}
             stickers={stickers}
-            onDeleteLog={(id) => setSheetLogs((prev) => prev.filter((l) => l.id !== id))}
             onSelectLogForStudio={loadLogIntoStudio}
           />
         </div>

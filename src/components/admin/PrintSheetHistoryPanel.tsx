@@ -11,7 +11,6 @@ import {
   Printer,
   RefreshCw,
   Scissors,
-  Trash2,
   X,
 } from "lucide-react";
 import {
@@ -53,7 +52,6 @@ export interface HistoryStickerRef {
 interface PrintSheetHistoryPanelProps {
   logs: PrintSheetLogRecord[];
   stickers: HistoryStickerRef[];
-  onDeleteLog?: (id: string) => void;
   onSelectLogForStudio?: (log: PrintSheetLogRecord) => void;
   compactLimit?: number;
 }
@@ -69,16 +67,23 @@ function triggerBlobDownload(blob: Blob, filename: string) {
   URL.revokeObjectURL(url);
 }
 
-function formatIstDate(input: string | Date) {
+function formatIstDateTime(input: string | Date) {
   try {
-    return new Intl.DateTimeFormat("en-IN", {
+    const d = new Date(input);
+    const datePart = new Intl.DateTimeFormat("en-IN", {
       timeZone: "Asia/Kolkata",
       day: "2-digit",
       month: "short",
       year: "numeric",
+    }).format(d);
+    const timePart = new Intl.DateTimeFormat("en-IN", {
+      timeZone: "Asia/Kolkata",
       hour: "2-digit",
       minute: "2-digit",
-    }).format(new Date(input));
+      second: "2-digit",
+      hour12: true,
+    }).format(d);
+    return `${datePart} at ${timePart.toUpperCase()} IST`;
   } catch {
     return String(input);
   }
@@ -87,7 +92,6 @@ function formatIstDate(input: string | Date) {
 export default function PrintSheetHistoryPanel({
   logs,
   stickers,
-  onDeleteLog,
   onSelectLogForStudio,
   compactLimit,
 }: PrintSheetHistoryPanelProps) {
@@ -95,7 +99,6 @@ export default function PrintSheetHistoryPanel({
   const [isRenderingModal, setIsRenderingModal] = useState(false);
   const [exportingKind, setExportingKind] = useState<string | null>(null);
   const [modalPreviewUrl, setModalPreviewUrl] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const modalCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const imageCacheRef = useRef<Map<string, HTMLImageElement | null>>(new Map());
@@ -158,22 +161,6 @@ export default function PrintSheetHistoryPanel({
       cancelled = true;
     };
   }, [viewingLog, stickerById]);
-
-  const handleDelete = async (id: string) => {
-    if (!confirm("Delete this sheet entry from generation log?")) return;
-    setDeletingId(id);
-    try {
-      const res = await fetch(`/api/admin/print-sheets?id=${encodeURIComponent(id)}`, {
-        method: "DELETE",
-      });
-      if (res.ok) {
-        onDeleteLog?.(id);
-        if (viewingLog?.id === id) setViewingLog(null);
-      }
-    } finally {
-      setDeletingId(null);
-    }
-  };
 
   const buildCleanArtworkData = async (log: PrintSheetLogRecord) => {
     const cleanCanvas = document.createElement("canvas");
@@ -301,8 +288,8 @@ export default function PrintSheetHistoryPanel({
                 <span className="text-xs font-mono font-bold text-white">
                   {log.title || `A3 ${log.sheet_count}-Sticker Batch`}
                 </span>
-                <span className="text-[10px] font-mono text-white/45">
-                  · {formatIstDate(log.created_at)}
+                <span className="text-[10px] font-mono text-[#b4ff39]/80 bg-black border border-white/10 px-2 py-0.5">
+                  CREATED: {formatIstDateTime(log.created_at)}
                 </span>
               </div>
 
@@ -372,16 +359,6 @@ export default function PrintSheetHistoryPanel({
                   <span>OPEN IN STUDIO</span>
                 </Link>
               )}
-
-              <button
-                type="button"
-                onClick={() => handleDelete(log.id)}
-                disabled={deletingId === log.id}
-                title="Remove from log"
-                className="bg-black hover:bg-red-500/20 border border-white/15 hover:border-red-500/50 text-white/50 hover:text-red-300 p-2 cursor-pointer transition-colors"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
             </div>
           </div>
         );
@@ -405,7 +382,7 @@ export default function PrintSheetHistoryPanel({
                   </h3>
                 </div>
                 <p className="text-[11px] font-mono text-white/50 mt-0.5">
-                  {formatIstDate(viewingLog.created_at)} · BG: {viewingLog.background_mode.toUpperCase()} ·
+                  CREATED: {formatIstDateTime(viewingLog.created_at)} · BG: {viewingLog.background_mode.toUpperCase()} ·
                   MODE: {viewingLog.content_mode.toUpperCase()} · BLEED:{" "}
                   {viewingLog.offset_mm === 0 ? "0mm" : `+${viewingLog.offset_mm}mm`}
                 </p>

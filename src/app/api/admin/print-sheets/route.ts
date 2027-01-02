@@ -31,6 +31,10 @@ export async function POST(req: Request) {
 
     const body = await req.json();
     const sheetCount = body.sheet_count === 25 ? 25 : 35;
+    const cleanTitle = typeof body.title === "string" ? body.title.trim() : "";
+    if (!cleanTitle) {
+      return NextResponse.json({ error: "Sheet name is required" }, { status: 400 });
+    }
     const stickerIds: string[] = Array.isArray(body.sticker_ids)
       ? body.sticker_ids.map((id: unknown) => String(id))
       : [];
@@ -41,7 +45,7 @@ export async function POST(req: Request) {
 
     const created = await prisma.printSheetLog.create({
       data: {
-        title: typeof body.title === "string" && body.title.trim() ? body.title.trim() : null,
+        title: cleanTitle,
         sheet_count: sheetCount,
         sticker_ids: stickerIds,
         background_mode: String(body.background_mode || "transparent"),
@@ -96,8 +100,8 @@ export async function PATCH(req: Request) {
     const updated = await prisma.printSheetLog.update({
       where: { id: String(id) },
       data: {
-        ...(body.title !== undefined
-          ? { title: typeof body.title === "string" && body.title.trim() ? body.title.trim() : null }
+        ...(typeof body.title === "string" && body.title.trim()
+          ? { title: body.title.trim() }
           : {}),
         ...(body.sheet_count === 25 || body.sheet_count === 35 ? { sheet_count: body.sheet_count } : {}),
         ...(Array.isArray(body.sticker_ids)
@@ -117,26 +121,5 @@ export async function PATCH(req: Request) {
   } catch (error) {
     console.error("Failed to update print sheet log:", error);
     return NextResponse.json({ error: "Failed to update print sheet log" }, { status: 500 });
-  }
-}
-
-export async function DELETE(req: Request) {
-  try {
-    const session = await getServerSession(authOptions);
-    if (!(await checkIsAdmin(session))) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
-
-    const { searchParams } = new URL(req.url);
-    const id = searchParams.get("id");
-    if (!id) {
-      return NextResponse.json({ error: "id is required" }, { status: 400 });
-    }
-
-    await prisma.printSheetLog.delete({ where: { id } });
-    return NextResponse.json({ ok: true });
-  } catch (error) {
-    console.error("Failed to delete print sheet log:", error);
-    return NextResponse.json({ error: "Failed to delete print sheet log" }, { status: 500 });
   }
 }

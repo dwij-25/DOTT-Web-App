@@ -431,7 +431,6 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
                   logs={sheetLogs}
                   stickers={stickers}
                   compactLimit={4}
-                  onDeleteLog={(id) => setSheetLogs((prev) => prev.filter((l) => l.id !== id))}
                 />
               </div>
             </motion.div>
@@ -464,7 +463,6 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
               <PrintSheetHistoryPanel
                 logs={sheetLogs}
                 stickers={stickers}
-                onDeleteLog={(id) => setSheetLogs((prev) => prev.filter((l) => l.id !== id))}
               />
             </motion.div>
           )}
