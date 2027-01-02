@@ -16,10 +16,10 @@ export const PAGE_H_MM = 420; // A3 height
 export const PAGE_W_PX = 3508; // 297mm @ 300 DPI
 export const PAGE_H_PX = 4961; // 420mm @ 300 DPI
 
-// Max A3 utilization with generous inter-sticker cut clearance: 3.5mm outer margin + 5.5mm gap
+// Max A3 utilization with comfortable inter-sticker cut clearance: 3.5mm outer margin + 7.5mm gap
 export const SHEET_MARGIN_MM = 3.5;
-export const GAP_MM = 5.5;
-export const GAP_PX = Math.round(GAP_MM * MM_TO_PX); // 65 px
+export const GAP_MM = 7.5;
+export const GAP_PX = Math.round(GAP_MM * MM_TO_PX); // 89 px
 export const MIN_CUTOUT_CLEARANCE_MM = 0.5;
 
 export type SheetCount = 25 | 35;

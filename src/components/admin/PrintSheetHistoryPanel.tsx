@@ -293,22 +293,25 @@ export default function PrintSheetHistoryPanel({
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono text-white/60">
-                <span className="bg-black border border-white/15 px-2 py-0.5 uppercase">
-                  BG: {log.background_mode}
-                </span>
-                <span className="bg-black border border-white/15 px-2 py-0.5 uppercase">
-                  MODE: {log.content_mode}
-                </span>
+              <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono text-white/60">
                 <span className="bg-black border border-white/15 px-2 py-0.5">
                   BLEED: {log.offset_mm === 0 ? "0mm" : `+${log.offset_mm}mm`}
-                </span>
-                <span className="bg-black border border-[#b4ff39]/30 text-[#b4ff39] px-2 py-0.5 uppercase">
-                  EXPORTS: {log.export_format || "SAVED"}
                 </span>
                 {log.auto_rotate_fit && (
                   <span className="bg-black border border-white/15 px-2 py-0.5">AUTO-ROTATE</span>
                 )}
+                {(log.export_format || "SAVED")
+                  .split("|")
+                  .map((item) => item.trim())
+                  .filter(Boolean)
+                  .map((variant, vIdx) => (
+                    <span
+                      key={`${log.id}-v-${vIdx}`}
+                      className="bg-black border border-[#b4ff39]/40 text-[#b4ff39] px-2 py-0.5 uppercase font-bold"
+                    >
+                      ✓ {variant}
+                    </span>
+                  ))}
               </div>
 
               {/* Thumbnail Strip (first 10 stickers + remaining count) */}

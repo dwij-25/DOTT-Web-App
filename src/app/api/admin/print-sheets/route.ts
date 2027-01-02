@@ -84,16 +84,19 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: "Log not found" }, { status: 404 });
     }
 
-    // Merge exported formats cleanly (e.g. SAVED -> PNG -> PNG, PDF)
+    // Merge exported variant tags cleanly (e.g. "PNG (STICKERS · TRANSPARENT) | PDF (CUTOUT · TRANSPARENT)")
     let nextExportFormat = existing.export_format;
     if (typeof body.export_format === "string" && body.export_format.trim()) {
       const incoming = body.export_format.trim().toUpperCase();
       if (existing.export_format === "SAVED" || !existing.export_format) {
         nextExportFormat = incoming;
       } else {
-        const parts = existing.export_format.split(",").map((s) => s.trim()).filter(Boolean);
+        const parts = existing.export_format
+          .split("|")
+          .map((s) => s.trim())
+          .filter(Boolean);
         if (!parts.includes(incoming)) parts.push(incoming);
-        nextExportFormat = parts.join(", ");
+        nextExportFormat = parts.join(" | ");
       }
     }
 

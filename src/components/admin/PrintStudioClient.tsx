@@ -14,7 +14,6 @@ import {
   Plus,
   Printer,
   RefreshCw,
-  Save,
   Scissors,
   Search,
   Shuffle,
@@ -210,6 +209,7 @@ export default function PrintStudioClient({
 
   const toggleSticker = (sticker: StudioSticker) => {
     if (!targetCount) return;
+    setActiveLogId(null);
     const existingIdx = selectedStickers.findIndex((s) => s.id === sticker.id);
     if (existingIdx !== -1) {
       // Remove all copies if clicked again on card body
@@ -232,10 +232,12 @@ export default function PrintStudioClient({
       setTimeout(() => setStatusNote(null), 2200);
       return;
     }
+    setActiveLogId(null);
     setSelectedStickers((prev) => [...prev, sticker]);
   };
 
   const removeSlotAt = (slotIdx: number) => {
+    setActiveLogId(null);
     setSelectedStickers((prev) => prev.filter((_, idx) => idx !== slotIdx));
   };
 
@@ -254,6 +256,7 @@ export default function PrintStudioClient({
     for (let i = 0; i < needed; i++) {
       additions.push(shuffled[i % shuffled.length]);
     }
+    setActiveLogId(null);
     setSelectedStickers((prev) => [...prev, ...additions].slice(0, targetCount));
   };
 
@@ -275,13 +278,26 @@ export default function PrintStudioClient({
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "") || "sheet";
 
-  const syncSheetLog = async (exportFormat: string, forceNew = false): Promise<boolean> => {
+  const formatExportVariantTag = (format: "PNG" | "PDF" | "SVG" | "DXF") => {
+    const modeText =
+      contentMode === "stickers"
+        ? "STICKERS"
+        : contentMode === "cutout"
+          ? "CUTOUT"
+          : "STICKERS+CUTOUT";
+    if (format === "DXF") {
+      return `DXF (${offsetMm === 0 ? "0MM" : `+${offsetMm}MM`} CUTOUT)`;
+    }
+    return `${format} (${modeText} · ${backgroundMode.toUpperCase()})`;
+  };
+
+  const syncSheetLog = async (exportFormat: string): Promise<boolean> => {
     if (!targetCount || selectedStickers.length === 0) return false;
     const cleanTitle = requireSheetName(stage === "SELECT" ? "STAGE1" : "STAGE2");
     if (!cleanTitle) return false;
 
     const payload = {
-      id: !forceNew ? activeLogId : undefined,
+      id: activeLogId || undefined,
       title: cleanTitle,
       sheet_count: targetCount,
       sticker_ids: selectedStickers.map((s) => s.id),
@@ -296,7 +312,7 @@ export default function PrintStudioClient({
 
     try {
       const res = await fetch("/api/admin/print-sheets", {
-        method: !forceNew && activeLogId ? "PATCH" : "POST",
+        method: activeLogId ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
@@ -335,7 +351,7 @@ export default function PrintStudioClient({
     setStage("STUDIO");
   };
 
-  const handleSaveSelectionAndBuild = async () => {
+  const handleSaveSelectionAndBuild = () => {
     if (!targetCount || selectedStickers.length !== targetCount) return;
     if (!requireSheetName("STAGE1")) return;
     try {
@@ -347,7 +363,6 @@ export default function PrintStudioClient({
       // Ignore storage quota errors
     }
     setStage("STUDIO");
-    await syncSheetLog("SAVED", !activeLogId);
   };
 
   // Render A3 300 DPI sheet whenever Studio parameters change
@@ -424,7 +439,7 @@ export default function PrintStudioClient({
         blob,
         `dott-${slugifySheetName(cleanName)}-${targetCount}stickers-${contentMode}-${backgroundMode}-300dpi.png`
       );
-      await syncSheetLog("PNG");
+      await syncSheetLog(formatExportVariantTag("PNG"));
     } finally {
       setExportingKind(null);
     }
@@ -449,7 +464,7 @@ export default function PrintStudioClient({
         pdfBlob,
         `dott-${slugifySheetName(cleanName)}-${targetCount}stickers-${includeArtwork ? "print-and-cut" : "cutcontour-only"}-${backgroundMode}.pdf`
       );
-      await syncSheetLog("PDF");
+      await syncSheetLog(formatExportVariantTag("PDF"));
     } finally {
       setExportingKind(null);
     }
@@ -475,7 +490,7 @@ export default function PrintStudioClient({
         svgBlob,
         `dott-${slugifySheetName(cleanName)}-${targetCount}stickers-${includeArtwork ? "print-and-cut" : "cutcontour-only"}.svg`
       );
-      await syncSheetLog("SVG");
+      await syncSheetLog(formatExportVariantTag("SVG"));
     } finally {
       setExportingKind(null);
     }
@@ -489,7 +504,7 @@ export default function PrintStudioClient({
     try {
       const dxfBlob = generatePlotterDxfBlob(latestContoursRef.current);
       triggerBlobDownload(dxfBlob, `dott-${slugifySheetName(cleanName)}-${targetCount}stickers-cutcontour.dxf`);
-      await syncSheetLog("DXF");
+      await syncSheetLog(formatExportVariantTag("DXF"));
     } finally {
       setExportingKind(null);
     }
@@ -529,7 +544,7 @@ export default function PrintStudioClient({
               25 STICKERS SHEET →
             </div>
             <p className="text-xs font-mono text-white/50">
-              Max A3 (297×420 mm) · 53.6×78.2 mm auto-trimmed cells · 5.5 mm gap · Zero grid lines
+              Max A3 (297×420 mm) · 52.0×76.6 mm auto-trimmed cells · 7.5 mm gap · Zero grid lines
             </p>
           </button>
 
@@ -545,7 +560,7 @@ export default function PrintStudioClient({
               35 STICKERS SHEET →
             </div>
             <p className="text-xs font-mono text-white/50">
-              Max A3 (297×420 mm) · 53.6×54.3 mm auto-trimmed cells · 5.5 mm gap · Zero grid lines
+              Max A3 (297×420 mm) · 52.0×52.6 mm auto-trimmed cells · 7.5 mm gap · Zero grid lines
             </p>
           </button>
         </div>
@@ -586,7 +601,7 @@ export default function PrintStudioClient({
             </div>
             <p className="text-[11px] font-mono text-white/50">
               Max A3 (297×420 mm @ 300 DPI) · 5×{targetCount === 25 ? 5 : 7} ·{" "}
-              {getSheetLayout(targetCount).cellWMm.toFixed(1)}×{getSheetLayout(targetCount).cellHMm.toFixed(1)} mm cells · 5.5 mm sticker gap · ≥0.5 mm cut clearance · No grid lines
+              {getSheetLayout(targetCount).cellWMm.toFixed(1)}×{getSheetLayout(targetCount).cellHMm.toFixed(1)} mm cells · 7.5 mm sticker gap · ≥0.5 mm cut clearance · No grid lines
             </p>
           </div>
         </div>
@@ -678,7 +693,10 @@ export default function PrintStudioClient({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setSelectedStickers([])}
+                  onClick={() => {
+                    setSelectedStickers([]);
+                    setActiveLogId(null);
+                  }}
                   disabled={selectedStickers.length === 0}
                   className="bg-white/5 hover:bg-red-500/20 disabled:opacity-30 text-white/70 hover:text-red-300 text-xs font-mono px-3 py-2 flex items-center gap-1.5 cursor-pointer"
                 >
@@ -692,7 +710,7 @@ export default function PrintStudioClient({
                   className="bg-[#b4ff39] hover:bg-white disabled:bg-white/10 disabled:text-white/30 text-black font-mono font-black text-xs px-5 py-2 transition-colors cursor-pointer disabled:cursor-not-allowed"
                 >
                   {selectedStickers.length === targetCount
-                    ? `SAVE ${targetCount} STICKERS & BUILD SHEET →`
+                    ? `BUILD SHEET STUDIO →`
                     : `SELECT ${targetCount - selectedStickers.length} MORE`}
                 </button>
               </div>
@@ -931,42 +949,37 @@ export default function PrintStudioClient({
 
           {/* Right: Options & Plotter Export Formats */}
           <div className="lg:col-span-5 space-y-4">
-            {/* Mandatory Sheet Name & Save Log */}
+            {/* Mandatory Sheet Name (auto-saved when downloaded) */}
             <div className="bg-[#111] border border-white/15 p-3.5 space-y-2">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <label className="text-[10px] font-mono font-bold text-white/80 tracking-wider">
-                  SHEET NAME <span className="text-red-400">* REQUIRED TO SAVE / DOWNLOAD</span>
+                  SHEET NAME <span className="text-red-400">* REQUIRED TO DOWNLOAD</span>
                 </label>
+                {activeLogId && (
+                  <span className="text-[10px] font-mono text-[#b4ff39]">✓ AUTO-LOGGED</span>
+                )}
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <input
-                  ref={stage2NameInputRef}
-                  type="text"
-                  value={sheetTitle}
-                  onChange={(e) => {
-                    setSheetTitle(e.target.value);
-                    if (e.target.value.trim()) setSheetNameError(null);
-                  }}
-                  placeholder={`Enter required sheet name (e.g. A3 ${targetCount} Drop #1)...`}
-                  className={`flex-1 min-w-[160px] bg-black border outline-none px-3 py-1.5 text-xs font-mono text-white ${
-                    sheetNameError && !sheetTitle.trim()
-                      ? "border-red-500"
-                      : "border-white/25 focus:border-[#b4ff39]"
-                  }`}
-                />
-                <button
-                  type="button"
-                  onClick={() => syncSheetLog("SAVED", true)}
-                  className="bg-white/10 hover:bg-[#b4ff39] hover:text-black text-white font-mono font-bold text-[10px] px-3 py-2 flex items-center gap-1.5 cursor-pointer transition-colors"
-                  title="Save current configuration as a new entry in Sheet History Log"
-                >
-                  <Save className="w-3.5 h-3.5" />
-                  <span>SAVE TO LOG</span>
-                </button>
-              </div>
+              <input
+                ref={stage2NameInputRef}
+                type="text"
+                value={sheetTitle}
+                onChange={(e) => {
+                  setSheetTitle(e.target.value);
+                  if (e.target.value.trim()) setSheetNameError(null);
+                }}
+                placeholder={`Enter sheet name (e.g. A3 ${targetCount} Drop #1)...`}
+                className={`w-full bg-black border outline-none px-3 py-2 text-xs font-mono text-white ${
+                  sheetNameError && !sheetTitle.trim()
+                    ? "border-red-500"
+                    : "border-white/25 focus:border-[#b4ff39]"
+                }`}
+              />
               {sheetNameError && (
                 <div className="text-[11px] font-mono text-red-400">{sheetNameError}</div>
               )}
+              <div className="text-[10px] font-mono text-white/40">
+                Automatically recorded to Generated Sheets Log on any download (tracks all exported options in one entry).
+              </div>
             </div>
 
             {/* Layer / Content Mode */}
