@@ -388,22 +388,19 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
               <div className="md:col-span-3 bg-[#111] border border-white/10 p-6 flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <h3 className="text-sm font-bold tracking-wider text-white">PRINT STUDIO TOOLS</h3>
-                  <p className="text-xs text-white/50">
-                    Choose a 25 or 35 sticker A3 gridless sheet, select directly from the full database, and export Transparent / White / Black PNGs + Cutout Borders (PDF CutContour, SVG, DXF)
-                  </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
                   <Link
                     href="/admin/print-studio?count=25"
-                    className="bg-white hover:bg-[#b4ff39] text-black font-bold text-xs px-5 py-2.5 rounded transition-all flex items-center gap-2"
+                    className="bg-white hover:bg-white text-black font-bold text-xs px-5 py-2.5 rounded transition-all flex items-center gap-2 border border-white"
                   >
-                    <span>🖨️ 25 STICKERS SHEET →</span>
+                    <span>🖨️ +25 SHEET →</span>
                   </Link>
                   <Link
                     href="/admin/print-studio?count=35"
-                    className="bg-[#b4ff39] hover:bg-[#a2f025] text-black font-bold text-xs px-5 py-2.5 rounded transition-all flex items-center gap-2 shadow-[0_0_15px_rgba(180,255,57,0.2)]"
+                    className="bg-white hover:bg-white text-black font-bold text-xs px-5 py-2.5 rounded transition-all flex items-center gap-2 border border-white"
                   >
-                    <span>🖨️ 35 STICKERS SHEET →</span>
+                    <span>🖨️ +35 SHEET →</span>
                   </Link>
                 </div>
               </div>
@@ -415,9 +412,6 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
                     <h3 className="text-sm font-bold tracking-wider text-white">
                       GENERATED SHEETS LOG ({sheetLogs.length})
                     </h3>
-                    <p className="text-xs text-white/50">
-                      Preview previously generated 25 &amp; 35 sticker sheets and re-download PNG / CutContour PDF / SVG / DXF anytime
-                    </p>
                   </div>
                   <button
                     type="button"
@@ -444,22 +438,19 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <h2 className="text-lg font-bold tracking-widest">GENERATED STICKER SHEETS LOG</h2>
-                  <p className="text-xs text-white/50">
-                    Full history of generated 25 &amp; 35 sticker sheets — inspect sheet previews or re-download in PNG, PDF, SVG, and DXF.
-                  </p>
                 </div>
                 <div className="flex items-center gap-2">
                   <Link
                     href="/admin/print-studio?count=25"
-                    className="border border-white/30 hover:border-[#b4ff39] text-white hover:text-[#b4ff39] font-mono text-xs font-bold px-4 py-2"
+                    className="bg-white hover:bg-white text-black font-mono text-xs font-bold px-4 py-2 border border-white"
                   >
-                    + NEW 25 SHEET
+                    +25 SHEET
                   </Link>
                   <Link
                     href="/admin/print-studio?count=35"
-                    className="bg-[#b4ff39] hover:bg-white text-black font-mono text-xs font-black px-4 py-2"
+                    className="bg-white hover:bg-white text-black font-mono text-xs font-bold px-4 py-2 border border-white"
                   >
-                    + NEW 35 SHEET
+                    +35 SHEET
                   </Link>
                 </div>
               </div>
@@ -530,15 +521,15 @@ export default function AdminTabs({ stats, orders, stickers, users, settings = {
                 <div className="flex items-center gap-3">
                   <Link 
                     href="/admin/print-studio?count=25"
-                    className="border border-white/30 text-white hover:border-[#b4ff39] hover:text-[#b4ff39] text-xs font-bold px-3.5 py-2 transition-colors flex items-center gap-1.5"
+                    className="bg-white hover:bg-white text-black text-xs font-bold px-3.5 py-2 border border-white transition-colors flex items-center gap-1.5"
                   >
-                    <span>🖨️ 25 SHEET</span>
+                    <span>🖨️ +25 SHEET</span>
                   </Link>
                   <Link 
                     href="/admin/print-studio?count=35"
-                    className="border border-white/30 text-white hover:border-[#b4ff39] hover:text-[#b4ff39] text-xs font-bold px-3.5 py-2 transition-colors flex items-center gap-1.5"
+                    className="bg-white hover:bg-white text-black text-xs font-bold px-3.5 py-2 border border-white transition-colors flex items-center gap-1.5"
                   >
-                    <span>🖨️ 35 SHEET</span>
+                    <span>🖨️ +35 SHEET</span>
                   </Link>
                   <button 
                     onClick={() => setActiveTab("AI MODEL")}

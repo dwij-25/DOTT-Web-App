@@ -553,9 +553,6 @@ export default function PrintStudioClient({
             <div className="font-display font-black text-3xl text-white group-hover:text-[#b4ff39] transition-colors mb-2">
               25 STICKERS SHEET →
             </div>
-            <p className="text-xs font-mono text-white/50">
-              Max A3 (297×420 mm) · 52.0×76.6 mm auto-trimmed cells · 7.5 mm gap · Zero grid lines
-            </p>
           </button>
 
           <button
@@ -569,9 +566,6 @@ export default function PrintStudioClient({
             <div className="font-display font-black text-3xl text-white group-hover:text-[#b4ff39] transition-colors mb-2">
               35 STICKERS SHEET →
             </div>
-            <p className="text-xs font-mono text-white/50">
-              Max A3 (297×420 mm) · 52.0×52.6 mm auto-trimmed cells · 7.5 mm gap · Zero grid lines
-            </p>
           </button>
         </div>
 
@@ -614,10 +608,6 @@ export default function PrintStudioClient({
                 PRINT STUDIO — {targetCount} STICKERS A3
               </h2>
             </div>
-            <p className="text-[10px] sm:text-[11px] font-mono text-white/50 break-words">
-              Max A3 (297×420 mm @ 300 DPI) · 5×{targetCount === 25 ? 5 : 7} ·{" "}
-              {getSheetLayout(targetCount).cellWMm.toFixed(1)}×{getSheetLayout(targetCount).cellHMm.toFixed(1)} mm · 7.5 mm gap · CutContour
-            </p>
           </div>
         </div>
 
@@ -679,9 +669,9 @@ export default function PrintStudioClient({
           <button
             type="button"
             onClick={startNewSheet}
-            className="px-3.5 py-2 border border-white/25 bg-black hover:bg-white hover:text-black text-white font-bold transition-colors cursor-pointer"
+            className="px-3.5 py-2 border border-white bg-white hover:bg-white text-black font-bold transition-colors cursor-pointer"
           >
-            + START NEW SHEET
+            + NEW SHEET
           </button>
         )}
         <button
@@ -738,10 +728,10 @@ export default function PrintStudioClient({
                   type="button"
                   disabled={selectedStickers.length !== targetCount}
                   onClick={handleSaveSelectionAndBuild}
-                  className="bg-[#b4ff39] hover:bg-white disabled:bg-white/10 disabled:text-white/30 text-black font-mono font-black text-xs px-5 py-2 transition-colors cursor-pointer disabled:cursor-not-allowed"
+                  className="bg-gradient-to-r from-[#2563EB] to-[#4F46E5] hover:from-[#3B82F6] hover:to-[#6366F1] disabled:from-white/10 disabled:to-white/10 disabled:text-white/30 disabled:border-white/15 disabled:shadow-none text-white border-2 border-[#60A5FA]/70 font-display font-black text-sm tracking-wider px-7 py-3.5 rounded-lg shadow-[0_0_24px_rgba(59,130,246,0.35)] transition-all cursor-pointer disabled:cursor-not-allowed uppercase"
                 >
                   {selectedStickers.length === targetCount
-                    ? `BUILD SHEET STUDIO →`
+                    ? `GENERATE THE SHEET →`
                     : `SELECT ${targetCount - selectedStickers.length} MORE`}
                 </button>
               </div>
@@ -826,8 +816,6 @@ export default function PrintStudioClient({
                 [
                   ["ALL", "ALL DB"],
                   ["STICKERS_ONLY", "STICKERS ONLY"],
-                  ["CR7", "CR7"],
-                  ["VK18", "VK-18"],
                   ["STAMPS", "STAMPS"],
                   ["POSTERS", "POSTERS"],
                 ] as const
@@ -856,12 +844,6 @@ export default function PrintStudioClient({
                 SHOW INACTIVE
               </label>
             </div>
-          </div>
-
-          {/* Full Sticker Database Grid */}
-          <div className="text-[11px] font-mono text-white/40">
-            Showing {filteredStickers.length} stickers from database · Click any sticker to select, or use{" "}
-            <span className="text-white/70">+1</span> to add duplicate copies.
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3">
@@ -1020,11 +1002,6 @@ export default function PrintStudioClient({
               {sheetNameError && (
                 <div className="text-[11px] font-mono text-red-400">{sheetNameError}</div>
               )}
-              <div className="text-[10px] font-mono text-white/40">
-                {activeLogId
-                  ? "Batch stickers & name are locked in Generated Sheets Log. Re-download any format below — each download timestamp is recorded."
-                  : "Generates one permanent log entry on first download; subsequent downloads add timestamps & variants to that log."}
-              </div>
             </div>
 
             {/* Layer / Content Mode */}
@@ -1036,29 +1013,22 @@ export default function PrintStudioClient({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {(
                   [
-                    ["stickers", "STICKERS ONLY", "Gridless artwork"],
-                    ["cutout", "CUTOUT BORDER ONLY", "Die-cut outline only"],
-                    ["both", "STICKERS + CUTOUT", "Art + cut preview"],
+                    ["stickers", "STICKERS ONLY"],
+                    ["cutout", "CUTOUT BORDER ONLY"],
+                    ["both", "STICKERS + CUTOUT"],
                   ] as const
-                ).map(([mode, title, sub]) => (
+                ).map(([mode, title]) => (
                   <button
                     key={mode}
                     type="button"
                     onClick={() => setContentMode(mode)}
-                    className={`p-2.5 border text-left transition-all cursor-pointer ${
+                    className={`p-2.5 border text-center transition-all cursor-pointer ${
                       contentMode === mode
                         ? "bg-[#b4ff39] text-black border-[#b4ff39]"
                         : "bg-black text-white border-white/15 hover:border-white/40"
                     }`}
                   >
                     <div className="text-[11px] font-mono font-bold leading-tight">{title}</div>
-                    <div
-                      className={`text-[9px] font-mono mt-0.5 ${
-                        contentMode === mode ? "text-black/70" : "text-white/45"
-                      }`}
-                    >
-                      {sub}
-                    </div>
                   </button>
                 ))}
               </div>
@@ -1072,29 +1042,22 @@ export default function PrintStudioClient({
               <div className="grid grid-cols-3 gap-2">
                 {(
                   [
-                    ["transparent", "TRANSPARENT", "No background"],
-                    ["white", "WHITE BG", "#FFFFFF sheet"],
-                    ["black", "BLACK BG", "#000000 sheet"],
+                    ["transparent", "TRANSPARENT"],
+                    ["white", "WHITE BG"],
+                    ["black", "BLACK BG"],
                   ] as const
-                ).map(([bg, title, sub]) => (
+                ).map(([bg, title]) => (
                   <button
                     key={bg}
                     type="button"
                     onClick={() => setBackgroundMode(bg)}
-                    className={`p-2.5 border text-left transition-all cursor-pointer ${
+                    className={`p-2.5 border text-center transition-all cursor-pointer ${
                       backgroundMode === bg
                         ? "bg-white text-black border-white"
                         : "bg-black text-white border-white/15 hover:border-white/40"
                     }`}
                   >
                     <div className="text-[11px] font-mono font-bold">{title}</div>
-                    <div
-                      className={`text-[9px] font-mono mt-0.5 ${
-                        backgroundMode === bg ? "text-black/70" : "text-white/45"
-                      }`}
-                    >
-                      {sub}
-                    </div>
                   </button>
                 ))}
               </div>
@@ -1163,11 +1126,6 @@ export default function PrintStudioClient({
                   {autoRotateFit ? "✓ AUTO-ROTATE 90° ON" : "AUTO-ROTATE 90° OFF"}
                 </button>
               </div>
-
-              <div className="text-[10px] font-mono text-white/45 flex items-center gap-2 pt-1">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#FF00FF] inline-block shrink-0" />
-                <span>CUTOUT VECTOR STROKE: FIXED SPOT COLOR CUTCONTOUR (#FF00FF)</span>
-              </div>
             </div>
 
             {/* Download Panel: Raster PNG + Cutter/Printer Machine Formats */}
@@ -1196,31 +1154,20 @@ export default function PrintStudioClient({
 
               {/* Standard Plotter / Printer Vector Formats */}
               <div className="pt-2 border-t border-white/10 space-y-2">
-                <div className="text-[10px] font-mono text-white/50 uppercase">
-                  Cutout Border Standard Printer &amp; Plotter Formats:
-                </div>
-
-                {/* PDF CutContour Spot Color */}
+                {/* PDF CutContour */}
                 <button
                   type="button"
                   onClick={handleDownloadCutContourPdf}
                   disabled={isRendering || exportingKind !== null}
                   className="w-full bg-black hover:bg-white/10 border border-white/25 hover:border-[#FF00FF] text-white font-mono text-left px-3.5 py-2.5 flex items-center justify-between cursor-pointer transition-colors"
                 >
-                  <div>
-                    <div className="text-xs font-bold flex items-center gap-2">
-                      <FileText className="w-4 h-4 text-[#FF00FF]" />
-                      <span>
-                        {exportingKind === "PDF"
-                          ? "GENERATING CUTCONTOUR PDF..."
-                          : "PDF — CUTCONTOUR SPOT COLOR (.pdf)"}
-                      </span>
-                    </div>
-                    <div className="text-[10px] text-white/45 mt-0.5">
-                      {contentMode === "cutout"
-                        ? "Vector CutContour spot-color lines only · Roland / Mimaki / Graphtec / RIP"
-                        : "Clean artwork + /CutContour spot-color vector layer · Commercial Print & Cut"}
-                    </div>
+                  <div className="text-xs font-bold flex items-center gap-2">
+                    <FileText className="w-4 h-4 text-[#FF00FF]" />
+                    <span>
+                      {exportingKind === "PDF"
+                        ? "GENERATING PDF..."
+                        : "PDF — CUTCONTOUR (.pdf)"}
+                    </span>
                   </div>
                   <Download className="w-4 h-4 text-white/60 shrink-0" />
                 </button>
@@ -1232,20 +1179,13 @@ export default function PrintStudioClient({
                   disabled={isRendering || exportingKind !== null}
                   className="w-full bg-black hover:bg-white/10 border border-white/25 hover:border-[#b4ff39] text-white font-mono text-left px-3.5 py-2.5 flex items-center justify-between cursor-pointer transition-colors"
                 >
-                  <div>
-                    <div className="text-xs font-bold flex items-center gap-2">
-                      <FileCode2 className="w-4 h-4 text-[#b4ff39]" />
-                      <span>
-                        {exportingKind === "SVG"
-                          ? "GENERATING PLOTTER SVG..."
-                          : "SVG — VECTOR CUT PATH (.svg)"}
-                      </span>
-                    </div>
-                    <div className="text-[10px] text-white/45 mt-0.5">
-                      {contentMode === "cutout"
-                        ? "297×420mm pure <g id='CutContour'> paths · Cricut / Silhouette / Illustrator"
-                        : "Layered Artwork + <g id='CutContour'> vectors · Cricut / Silhouette / CorelDRAW"}
-                    </div>
+                  <div className="text-xs font-bold flex items-center gap-2">
+                    <FileCode2 className="w-4 h-4 text-[#b4ff39]" />
+                    <span>
+                      {exportingKind === "SVG"
+                        ? "GENERATING SVG..."
+                        : "SVG — VECTOR CUT PATH (.svg)"}
+                    </span>
                   </div>
                   <Download className="w-4 h-4 text-white/60 shrink-0" />
                 </button>
@@ -1257,18 +1197,13 @@ export default function PrintStudioClient({
                   disabled={isRendering || exportingKind !== null}
                   className="w-full bg-black hover:bg-white/10 border border-white/25 hover:border-cyan-400 text-white font-mono text-left px-3.5 py-2.5 flex items-center justify-between cursor-pointer transition-colors"
                 >
-                  <div>
-                    <div className="text-xs font-bold flex items-center gap-2">
-                      <Scissors className="w-4 h-4 text-cyan-400" />
-                      <span>
-                        {exportingKind === "DXF"
-                          ? "GENERATING DXF..."
-                          : "DXF — CUTTING MACHINE CAD (.dxf)"}
-                      </span>
-                    </div>
-                    <div className="text-[10px] text-white/45 mt-0.5">
-                      Closed POLYLINE cut borders in mm · Silhouette Basic / Laser / CNC / Plotters
-                    </div>
+                  <div className="text-xs font-bold flex items-center gap-2">
+                    <Scissors className="w-4 h-4 text-cyan-400" />
+                    <span>
+                      {exportingKind === "DXF"
+                        ? "GENERATING DXF..."
+                        : "DXF — CUTTING MACHINE (.dxf)"}
+                    </span>
                   </div>
                   <Download className="w-4 h-4 text-white/60 shrink-0" />
                 </button>
@@ -1293,9 +1228,9 @@ export default function PrintStudioClient({
             <button
               type="button"
               onClick={startNewSheet}
-              className="bg-[#b4ff39] hover:bg-white text-black font-mono font-black text-xs px-4 py-2 cursor-pointer"
+              className="bg-white hover:bg-white text-black font-mono font-black text-xs px-4 py-2 border border-white cursor-pointer"
             >
-              + CREATE NEW SHEET
+              + NEW SHEET
             </button>
           </div>
           <PrintSheetHistoryPanel

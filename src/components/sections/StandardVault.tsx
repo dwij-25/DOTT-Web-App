@@ -42,15 +42,6 @@ export default function StandardVault({ initialStickers, limit }: { initialStick
     return Object.entries(counts).sort((a, b) => b[1] - a[1]);
   }, [initialStickers]);
 
-  const cr7DropCount = useMemo(
-    () => initialStickers.filter((st) => (st.tags || []).some((t) => t.toUpperCase() === "CR7")).length,
-    [initialStickers]
-  );
-  const vkDropCount = useMemo(
-    () => initialStickers.filter((st) => (st.tags || []).some((t) => t.toUpperCase() === "VIRATKOHLI")).length,
-    [initialStickers]
-  );
-
   // Handle click outside to close suggestions
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -179,55 +170,6 @@ export default function StandardVault({ initialStickers, limit }: { initialStick
                 </span>
               </div>
             </Link>
-          </div>
-        )}
-
-        {/* Featured Sports Drops Spotlight (CR7 & VK-18) — shown in DOTT Vault only */}
-        {!limit && (
-          <div className="mb-8 border border-[#b4ff39]/35 bg-gradient-to-r from-[#111315] via-[#0D0D0F] to-[#111315] p-4 sm:p-5 rounded-lg flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2 mb-1">
-                <span className="px-2 py-0.5 bg-[#b4ff39] text-black font-mono text-[9px] font-black tracking-widest rounded uppercase">
-                  NEW DROP
-                </span>
-                <span className="text-white/50 font-mono text-[10px] tracking-widest uppercase">
-                  LEGENDS EDITION · 67 NEW STICKERS
-                </span>
-              </div>
-              <h2 className="font-display font-extrabold text-lg sm:text-xl uppercase tracking-tight text-white">
-                CR7 &amp; VIRAT KOHLI (VK-18) COLLECTIONS LIVE NOW
-              </h2>
-            </div>
-            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTab("STICKERS");
-                  setSelectedTag(selectedTag === "CR7" ? null : "CR7");
-                }}
-                className={`px-4 py-2.5 font-mono font-bold text-[11px] tracking-widest uppercase rounded transition-colors cursor-pointer ${
-                  selectedTag === "CR7"
-                    ? "bg-white text-black ring-2 ring-[#b4ff39]"
-                    : "bg-[#E83C3C] hover:bg-white text-white hover:text-black"
-                }`}
-              >
-                {selectedTag === "CR7" ? `✓ SHOWING CR7 (${cr7DropCount})` : `CR7 DROP (${cr7DropCount}) →`}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTab("STICKERS");
-                  setSelectedTag(selectedTag === "VIRATKOHLI" ? null : "VIRATKOHLI");
-                }}
-                className={`px-4 py-2.5 font-mono font-bold text-[11px] tracking-widest uppercase rounded transition-colors cursor-pointer ${
-                  selectedTag === "VIRATKOHLI"
-                    ? "bg-white text-black ring-2 ring-[#b4ff39]"
-                    : "bg-[#b4ff39] hover:bg-white text-black"
-                }`}
-              >
-                {selectedTag === "VIRATKOHLI" ? `✓ SHOWING VK-18 (${vkDropCount})` : `VK-18 KOHLI (${vkDropCount}) →`}
-              </button>
-            </div>
           </div>
         )}
 

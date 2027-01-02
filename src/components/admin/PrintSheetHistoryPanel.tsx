@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  ChevronDown,
   Clock,
   Download,
   ExternalLink,
@@ -135,6 +136,11 @@ export default function PrintSheetHistoryPanel({
   const [isRenderingModal, setIsRenderingModal] = useState(false);
   const [exportingKind, setExportingKind] = useState<string | null>(null);
   const [modalPreviewUrl, setModalPreviewUrl] = useState<string | null>(null);
+  const [openTimelineIds, setOpenTimelineIds] = useState<Record<string, boolean>>({});
+
+  const toggleTimeline = (logId: string) => {
+    setOpenTimelineIds((prev) => ({ ...prev, [logId]: !prev[logId] }));
+  };
 
   const modalCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const imageCacheRef = useRef<Map<string, HTMLImageElement | null>>(new Map());
@@ -375,22 +381,68 @@ export default function PrintSheetHistoryPanel({
                 <span className="text-xs sm:text-sm font-mono font-bold text-white break-words">
                   {log.title || `A3 ${log.sheet_count}-Sticker Batch`}
                 </span>
-                <span className="inline-flex items-center gap-1 text-[10px] font-mono text-white/60 bg-black border border-white/15 px-2 py-0.5">
-                  <Lock className="w-2.5 h-2.5 text-[#b4ff39]" /> LOCKED
-                </span>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono">
                 <span className="text-[#b4ff39]/90 bg-black border border-white/10 px-2 py-0.5">
                   CREATED: {formatIstDateTime(log.created_at)}
                 </span>
-                <span className="text-white bg-white/10 border border-white/20 px-2 py-0.5 font-bold">
-                  DOWNLOADED: {dlCount} {dlCount === 1 ? "TIME" : "TIMES"}
-                </span>
+                {dlCount > 1 ? (
+                  <button
+                    type="button"
+                    onClick={() => toggleTimeline(log.id)}
+                    className="inline-flex items-center gap-1.5 text-white bg-white/10 hover:bg-white/20 border border-white/25 px-2.5 py-0.5 font-bold cursor-pointer transition-colors"
+                  >
+                    <span>DOWNLOADED: {dlCount} TIMES</span>
+                    <ChevronDown
+                      className={`w-3 h-3 transition-transform ${
+                        openTimelineIds[log.id] ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+                ) : (
+                  <span className="text-white bg-white/10 border border-white/20 px-2 py-0.5 font-bold">
+                    DOWNLOADED: 1 TIME
+                  </span>
+                )}
                 <span className="bg-black border border-white/15 text-white/60 px-2 py-0.5">
                   BLEED: {log.offset_mm === 0 ? "0mm" : `+${log.offset_mm}mm`}
                 </span>
               </div>
+
+              {/* Download Timeline Dropdown (shown when downloaded more than once) */}
+              {dlCount > 1 && openTimelineIds[log.id] && (
+                <div className="bg-black/80 border border-white/20 p-2.5 space-y-1.5 max-w-xl">
+                  <div className="text-[10px] font-mono font-bold text-[#b4ff39] tracking-wider flex items-center gap-1.5">
+                    <Clock className="w-3 h-3" />
+                    <span>DOWNLOAD TIMELINE ({dlCount})</span>
+                  </div>
+                  <div className="space-y-1 max-h-40 overflow-y-auto pr-1">
+                    {dlHistory.length > 0 ? (
+                      dlHistory
+                        .slice()
+                        .reverse()
+                        .map((entry, idx, arr) => (
+                          <div
+                            key={`${log.id}-tl-${idx}`}
+                            className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono border-b border-white/10 last:border-b-0 pb-1 last:pb-0"
+                          >
+                            <span className="text-white/90 font-bold">
+                              #{arr.length - idx} · {entry.format}
+                            </span>
+                            <span className="text-white/55">
+                              {formatIstDateTime(entry.downloaded_at)}
+                            </span>
+                          </div>
+                        ))
+                    ) : (
+                      <div className="text-[10px] font-mono text-white/50">
+                        {formatIstDateTime(log.created_at)}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
 
               {/* Downloaded Variants */}
               <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
@@ -407,18 +459,6 @@ export default function PrintSheetHistoryPanel({
                     </span>
                   ))}
               </div>
-
-              {/* Recent download timestamps */}
-              {dlHistory.length > 0 && (
-                <div className="text-[10px] font-mono text-white/45 flex items-center gap-1.5 flex-wrap">
-                  <Clock className="w-3 h-3 text-white/40 shrink-0" />
-                  <span>
-                    LAST DOWNLOADED:{" "}
-                    {formatIstDateTime(dlHistory[dlHistory.length - 1].downloaded_at)} (
-                    {dlHistory[dlHistory.length - 1].format})
-                  </span>
-                </div>
-              )}
 
               {/* Thumbnail Strip */}
               <div className="flex items-center gap-1.5 pt-1 overflow-x-auto pb-1">
