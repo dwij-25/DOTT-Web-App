@@ -548,33 +548,14 @@ function Y2KSliderButton({
   const PIXEL_NOTCH_CLIP =
     "polygon(0 4px, 2px 4px, 2px 2px, 4px 2px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 2px) calc(100% - 4px), calc(100% - 2px) calc(100% - 2px), calc(100% - 4px) calc(100% - 2px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 4px), 0 calc(100% - 4px))";
 
-  const PixelBorders = ({ dark = false }: { dark?: boolean }) => {
-    const hGrad = dark
-      ? "repeating-linear-gradient(to right, rgba(0,0,0,0.6) 0 3px, rgba(255,255,255,0.45) 3px 5px)"
-      : "repeating-linear-gradient(to right, rgba(255,255,255,0.6) 0 3px, #000000 3px 5px)";
-    const vGrad = dark
-      ? "repeating-linear-gradient(to bottom, rgba(0,0,0,0.6) 0 3px, rgba(255,255,255,0.45) 3px 5px)"
-      : "repeating-linear-gradient(to bottom, rgba(255,255,255,0.6) 0 3px, #000000 3px 5px)";
-    return (
-      <>
-        <div className="pointer-events-none absolute top-0 inset-x-[4px] h-[2px] z-30" style={{ backgroundImage: hGrad }} />
-        <div className="pointer-events-none absolute bottom-0 inset-x-[4px] h-[2px] z-30" style={{ backgroundImage: hGrad }} />
-        <div className="pointer-events-none absolute left-0 inset-y-[4px] w-[2px] z-30" style={{ backgroundImage: vGrad }} />
-        <div className="pointer-events-none absolute right-0 inset-y-[4px] w-[2px] z-30" style={{ backgroundImage: vGrad }} />
-      </>
-    );
-  };
-
   // If already in pack (and not celebrating justAdded), show - / + controls
   if (qty > 0 && !justAdded) {
     return (
       <div className="w-full select-none" onClick={e => e.stopPropagation()}>
         <div 
-          className="relative w-full h-[34px] md:h-[38px] bg-[#000000] border-2 border-[#000000] flex items-center justify-between px-1 transition-all"
+          className="relative w-full h-[34px] md:h-[38px] bg-[#000000] flex items-center justify-between px-1 transition-all"
           style={{ clipPath: PIXEL_NOTCH_CLIP }}
         >
-          <PixelBorders />
-
           {/* Minus Button */}
           <button
             onClick={handleMinus}
@@ -582,7 +563,6 @@ function Y2KSliderButton({
             style={{ clipPath: PIXEL_NOTCH_CLIP }}
             title="Decrease quantity"
           >
-            <PixelBorders />
             <span className="relative z-40">−</span>
           </button>
 
@@ -608,7 +588,6 @@ function Y2KSliderButton({
             style={{ backgroundColor: themeColor, clipPath: PIXEL_NOTCH_CLIP }}
             title="Increase quantity"
           >
-            <PixelBorders dark />
             <span className="relative z-40">+</span>
           </button>
         </div>
@@ -623,16 +602,13 @@ function Y2KSliderButton({
         ref={containerRef}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
-        className="relative w-full h-[34px] md:h-[38px] bg-[#000000] border-2 border-[#000000] overflow-hidden group cursor-pointer"
+        className="relative w-full h-[34px] md:h-[38px] bg-[#000000] overflow-hidden group cursor-pointer"
         style={{ clipPath: PIXEL_NOTCH_CLIP }}
         onClick={() => {
           if (!isOutOfStock && !isSliding) triggerAdd();
         }}
       >
-        {/* 4-sided pixelated border on plain black track */}
-        <PixelBorders />
-
-        {/* Dynamic sliding fill bar in theme color with pixelated border */}
+        {/* Dynamic sliding fill bar in theme color */}
         <motion.div 
           className="absolute left-0 top-0 bottom-0 z-10 overflow-hidden pointer-events-none"
           style={{ 
@@ -643,7 +619,6 @@ function Y2KSliderButton({
             transition: isSliding ? "width 0.28s cubic-bezier(0.16, 1, 0.3, 1)" : "none"
           }}
         >
-          <PixelBorders dark />
           {/* ADDED text */}
           <div 
             className="absolute inset-0 flex items-center justify-center font-display font-extrabold text-[11px] md:text-sm text-black tracking-[0.18em] uppercase leading-none"
@@ -664,7 +639,7 @@ function Y2KSliderButton({
           </div>
         </div>
 
-        {/* Pixelated Slider Box with 4 DOTT Logo Dots & Pixel Borders */}
+        {/* Pixelated Slider Box with 4 DOTT Logo Dots */}
         {!isOutOfStock && !justAdded && (
           <motion.div
             drag="x"
@@ -679,7 +654,6 @@ function Y2KSliderButton({
               className="relative w-full h-full flex items-center justify-center"
               style={{ backgroundColor: themeColor, clipPath: PIXEL_NOTCH_CLIP }}
             >
-              <PixelBorders dark />
               <div className="relative z-40 grid grid-cols-2 gap-[2px] items-center justify-center">
                 <span className="w-[4.5px] h-[4.5px] md:w-[5px] md:h-[5px] bg-black" />
                 <span className="w-[4.5px] h-[4.5px] md:w-[5px] md:h-[5px] bg-black" />

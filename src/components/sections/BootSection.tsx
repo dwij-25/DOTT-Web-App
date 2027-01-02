@@ -4,7 +4,6 @@ import { Sticker } from "@prisma/client";
 import { motion } from "framer-motion";
 import { useCartStore, useUIStore } from "@/lib/store";
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { getDefaultSizeForSticker } from "@/lib/sticker-sizes";
@@ -339,8 +338,8 @@ function BootCard({ sticker, index, isActive }: { sticker: Sticker | null; index
           </div>
         </div>
 
-        {/* Bottom Data Panel & Footer Customize Link */}
-        <div className="border-t border-white/35 bg-black p-3 z-20 flex flex-col justify-between gap-2.5">
+        {/* Bottom Data Panel */}
+        <div className="border-t border-white/35 bg-black p-3 z-20 flex flex-col justify-between gap-2">
           <div className="flex justify-between items-start">
             <div className="flex-1 pr-2 overflow-hidden">
               <h4 className="text-white font-bold text-[11px] md:text-xs tracking-wide uppercase truncate max-w-[220px] font-display" title={sticker.name}>
@@ -354,13 +353,6 @@ function BootCard({ sticker, index, isActive }: { sticker: Sticker | null; index
             <span className="text-white/50 text-[9px] font-mono tracking-widest uppercase">
               OFFICIAL EDITION
             </span>
-            <Link
-              href={`/stickers/${sticker.slug}`}
-              onClick={(e) => e.stopPropagation()}
-              className="bg-[#b4ff39] hover:bg-white text-black font-mono font-black text-[9.5px] tracking-widest uppercase px-2.5 py-1 transition-colors shrink-0"
-            >
-              CUSTOMIZE SIZE →
-            </Link>
           </div>
         </div>
       </motion.div>

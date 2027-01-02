@@ -89,7 +89,6 @@ export default function HeroSection() {
 
   // Intro Refs
   const introContainer = useRef<HTMLDivElement>(null);
-  const introDot = useRef<HTMLDivElement>(null);
   const textMake = useRef<HTMLDivElement>(null);
   const textYour = useRef<HTMLDivElement>(null);
   const textMark = useRef<HTMLDivElement>(null);
@@ -132,19 +131,11 @@ export default function HeroSection() {
       }
     });
 
-    // Phase 1: Dot pulse
-    tl.fromTo(introDot.current, 
-      { scale: 0, opacity: 0 }, 
-      { scale: 1, opacity: 1, duration: 0.5, ease: "back.out(2)" }
-    )
-    .to(introDot.current, { scale: 0.8, duration: 0.2, ease: "power1.inOut" })
-    .to(introDot.current, { scale: 100, opacity: 0, duration: 0.4, ease: "power4.in" }, "+=0.3");
-
-    // Phase 2: MAKE. YOUR. MARK.
+    // Phase 1: MAKE. YOUR. MARK.
     const slamIn = { scale: 3, opacity: 0, filter: "blur(20px)" };
     const slamOut = { scale: 1, opacity: 1, filter: "blur(0px)", duration: 0.3, ease: "power4.out" };
 
-    tl.fromTo(textMake.current, slamIn, slamOut, "-=0.2")
+    tl.fromTo(textMake.current, slamIn, slamOut)
       .to(textMake.current, { opacity: 0, duration: 0.1 }, "+=0.4");
     
     tl.fromTo(textYour.current, slamIn, slamOut)
@@ -170,8 +161,6 @@ export default function HeroSection() {
       <StarryBackground />
       {/* Intro Sequence Overlay */}
       <div ref={introContainer} className="absolute inset-0 z-50 flex items-center justify-center pointer-events-none overflow-hidden bg-black">
-        <div ref={introDot} className="absolute w-4 h-4 bg-white rounded-none mix-blend-difference opacity-0" />
-        
         <div ref={textMake} className="absolute font-display font-extrabold text-[15vw] leading-none uppercase text-white opacity-0 whitespace-nowrap">MAKE.</div>
         <div ref={textYour} className="absolute font-display font-extrabold text-[15vw] leading-none uppercase text-white opacity-0 whitespace-nowrap">YOUR.</div>
         <div ref={textMark} className="absolute font-display font-extrabold text-[15vw] leading-none uppercase text-white opacity-0 whitespace-nowrap">MARK.</div>

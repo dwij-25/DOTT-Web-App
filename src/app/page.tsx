@@ -3,7 +3,6 @@ import BootSection from "@/components/sections/BootSection";
 import StandardVault from "@/components/sections/StandardVault";
 import StickerSpecs from "@/components/sections/StickerSpecs";
 import SecretSection from "@/components/sections/SecretSection";
-import PageLoader from "@/components/ui/PageLoader";
 import KickoffButton from "@/components/ui/KickoffButton";
 import { prisma } from "@/lib/prisma";
 
@@ -27,7 +26,6 @@ export default async function Home() {
 
   return (
     <main className="flex flex-col w-full min-h-screen relative overflow-x-hidden">
-      <PageLoader variant="HOME" />
       <HeroSection />
       <div className="bg-[#050505] pt-2 pb-4 -mb-16">
         <KickoffButton />

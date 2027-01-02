@@ -5,7 +5,6 @@ import CustomCursor from "@/components/ui/CustomCursor";
 import Navbar from "@/components/layout/Navbar";
 import CartDrawer from "@/components/layout/CartDrawer";
 import Footer from "@/components/layout/Footer";
-import SplashScreen from "@/components/layout/SplashScreen";
 import GlobalPixelAnim from "@/components/layout/GlobalPixelAnim";
 import GlobalFlashlight from "@/components/layout/GlobalFlashlight";
 import Toast from "@/components/ui/Toast";
@@ -75,7 +74,6 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col bg-dott-bg text-dott-white relative font-body selection:bg-dott-white selection:text-dott-bg overflow-x-hidden">
         <AuthProvider>
-          <SplashScreen />
           <div className="bg-dott-grid fixed inset-0 -z-50 opacity-50 pointer-events-none print:hidden" />
           <div className="vignette print:hidden" />
           <div className="print:hidden">
